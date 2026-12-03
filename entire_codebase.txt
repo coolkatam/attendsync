@@ -39025,8 +39025,11 @@ test("the Master Admin link opens the mobile number and PIN sign-in", () => {
 //   Descriptive  questions 1 to 4: parts (a) and (b), 8 marks per question; questions 5 and 6: 4 marks, no parts
 //                best of (1,2) + best of (3,4) + best of (5,6) = total out of 20
 //   Mid          MCQs + descriptive, out of 30
-//   Final        70% of the better mid + 30% of the other, rounded up, out of 30
+//   Final        70% of the better mid + 30% of the other, out of 30
+// Rounding (mid and final): .5 and above goes up to the next whole number, below .5 stays.
 // No assignment marks for now. AR26 Drawing and Lab are not built yet.
+
+import { roundMark } from "./marksCalc";
 
 export const AR26_MCQ_MAX = 10;
 export const AR26_MID_MAX = 30;
@@ -39042,7 +39045,7 @@ export const AR26_FIELDS = ["mcq", "q1a", "q1b", "q2a", "q2b", "q3a", "q3b", "q4
 export const isAR26 = section => !!section && section.regulation === "AR26";
 
 const num = v => Number(v) || 0;
-const clean = x => Math.round(x * 1e6) / 1e6;       // removes computer rounding noise before any rounding up
+const clean = x => Math.round(x * 1e6) / 1e6;       // removes the computer's own decimal noise
 
 // marks of one question: (a) + (b), or the single entry
 export function ar26Question(m, n) {
@@ -39050,11 +39053,11 @@ export function ar26Question(m, n) {
 }
 export const ar26Best = (m, pair) => Math.max(ar26Question(m, pair[0]), ar26Question(m, pair[1]));
 export const ar26Descriptive = m => clean(AR26_PAIRS.reduce((s, p) => s + ar26Best(m, p), 0));
-export const ar26Mid = m => clean(num(m && m.mcq) + ar26Descriptive(m));
+export const ar26Mid = m => roundMark(num(m && m.mcq) + ar26Descriptive(m));
 
 export function ar26Final(mid1, mid2) {
   const hi = Math.max(mid1, mid2), lo = Math.min(mid1, mid2);
-  return Math.ceil(clean(hi * 0.7 + lo * 0.3));
+  return roundMark(hi * 0.7 + lo * 0.3);
 }
 
 // has anything been typed for this student? (a typed 0 counts; an untouched row does not)
@@ -39099,8 +39102,10 @@ test("descriptive is the best of each pair, out of 20, and the mid adds the MCQs
   expect(ar26Mid(m)).toBe(21);
 });
 
-test("the final is 70% of the better mid plus 30% of the other, rounded up", () => {
+test("the final is 70% of the better mid plus 30% of the other, rounded half up", () => {
   expect(ar26Final(24, 20)).toBe(23);            // 22.8
+  expect(ar26Final(23, 20)).toBe(22);            // 22.1 stays 22
+  expect(ar26Final(15, 10)).toBe(14);            // 13.5 goes up
   expect(ar26Final(20, 24)).toBe(23);            // order does not matter
   expect(ar26Final(30, 30)).toBe(30);
   expect(ar26Final(0, 0)).toBe(0);
@@ -39110,8 +39115,8 @@ test("the final is 70% of the better mid plus 30% of the other, rounded up", () 
 test("a whole-number result is never pushed up by one", () => {
   for (let hi = 0; hi <= 30; hi++) {
     for (let lo = 0; lo <= hi; lo++) {
-      const exact = (hi * 7 + lo * 3) / 10;        // whole-number arithmetic
-      expect(ar26Final(hi, lo)).toBe(Math.ceil(exact));
+      const tenths = hi * 7 + lo * 3;               // whole-number arithmetic
+      expect(ar26Final(hi, lo)).toBe(Math.floor((tenths + 5) / 10));
     }
   }
 });
@@ -39153,7 +39158,7 @@ test("the mid sheet has the sample's columns and no (b) for questions 5 and 6", 
 
 test("the result sheet shows the final, and Drawing and Lab say under development", () => {
   render(<Ar26ResultSheet students={students} data={{ mid1: { "26A01": { mcq: 8, q1a: 8, q3a: 8 } }, mid2: { "26A01": { mcq: 10, q1a: 8, q3a: 8, q5: 4 } } }} />);
-  expect(screen.getByText("29")).toBeTruthy();                 // 30 x 0.7 + 24 x 0.3 = 28.2, rounded up
+  expect(screen.getByText("28")).toBeTruthy();                 // 30 x 0.7 + 24 x 0.3 = 28.2 stays 28
 });
 
 test("the notice for AR26 Lab", () => {
@@ -39301,7 +39306,7 @@ export function Ar26ResultSheet({ students, data }) {
           })}
         </tbody>
       </table>
-      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8 }}>Final = 70% of the better mid + 30% of the other, rounded up. A mid not written counts as 0.</div>
+      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8 }}>Final = 70% of the better mid + 30% of the other. Decimals of .5 and above go up to the next mark. A mid not written counts as 0.</div>
     </div>
   );
 }
@@ -39334,7 +39339,7 @@ import { collection, doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase
 import { db } from "../firebase";
 import {
   calcPartA, calcQ, calcPartBConv, calcMidTotal, calcPartBRaw,
-  calcFinalInternal, calcAssignment, calcLabTotal,
+  calcFinalInternal, calcAssignment, calcLabTotal, roundMark, theoryMid, drawingMid,
   calcDrawingMidConv, calcDrawingMidRaw,
   validateTheory, validateLab,
   validateTheoryMid, validateDrawingMid, validateAssignmentEntry, validateDayDayEntry,
@@ -39481,7 +39486,7 @@ function TheoryMidSheet({ students, midData, onChange, locked }) {
             const qs = [2,3,4,5,6,7].map(n => calcQ(m[`b${n}a`], m[`b${n}b`]));
             const pBraw = calcPartBRaw(m);
             const pBc = Math.round(calcPartBConv(m) * 10) / 10;
-            const total = Math.round(pA + pBc);
+            const total = theoryMid(m);
             const { partA: partAErrors, pairs: pairErrors, hasError: rowError } = validateTheoryMid(m);
             return (
               <tr key={st.roll} style={{ background: i % 2 === 0 ? "transparent" : "var(--surface-1)" }}>
@@ -39565,7 +39570,7 @@ function DrawingMidSheet({ students, midData, onChange, locked }) {
                   </>
                 ))}
                 <AutoCell value={conv || ""} error={rowError} />
-                <GrandCell value={Math.round(conv) || ""} error={rowError} />
+                <GrandCell value={roundMark(conv) || ""} error={rowError} />
               </tr>
             );
           })}
@@ -39780,8 +39785,8 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
           const a = assign[st.roll]||{};
           const dd = Number(dayday[st.roll])||0;
           if (isDrawing) {
-            const c1 = Math.round(calcDrawingMidConv(m1)*10)/10;
-            const c2 = Math.round(calcDrawingMidConv(m2)*10)/10;
+            const c1 = drawingMid(m1);
+            const c2 = drawingMid(m2);
             const fi = calcFinalInternal(c1, c2);
             return (
               <tr key={st.roll} style={{ background: i%2===0?"transparent":"var(--surface-1)" }}>
@@ -39791,13 +39796,13 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
                 <td style={td("#E6F1FB","#185FA5")}>{c2||""}</td>
                 <td style={td("#FBEAF0","#993556")}>{fi||""}</td>
                 <td style={td("#FAEEDA","#854F0B")}>{dd||""}</td>
-                <td style={td("#E1F5EE","#0F6E56",600)}>{(fi+dd)||""}</td>
+                <td style={td("#E1F5EE","#0F6E56",600)}>{roundMark(fi+dd)||""}</td>
               </tr>
             );
           }
           const pA1=calcPartA(m1), pBc1=Math.round(calcPartBConv(m1)*10)/10;
           const pA2=calcPartA(m2), pBc2=Math.round(calcPartBConv(m2)*10)/10;
-          const t1=Math.round(pA1+pBc1), t2=Math.round(pA2+pBc2);
+          const t1=theoryMid(m1), t2=theoryMid(m2);
           const fi=calcFinalInternal(t1,t2);
           const av=calcAssignment(a.a1, a.a2, hasA2);
           return (
@@ -39813,7 +39818,7 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
               <td style={td("#FBEAF0","#993556")}>{fi||""}</td>
               <td style={td("#FAEEDA","#854F0B")}>{a.a1||""}</td>
               {hasA2 && <td style={td("#FAEEDA","#854F0B")}>{a.a2||""}</td>}
-              <td style={td("#E1F5EE","#0F6E56",600)}>{(fi+av)||""}</td>
+              <td style={td("#E1F5EE","#0F6E56",600)}>{roundMark(fi+av)||""}</td>
             </tr>
           );
         })}
@@ -40211,7 +40216,7 @@ import * as XLSX from "xlsx";
 import { db } from "../firebase";
 import {
   calcPartA, calcQ, calcPartBConv, calcMidTotal, calcFinalInternal,
-  calcAssignment, calcLabTotal, calcDrawingMidConv, calcDrawingTotal,
+  calcAssignment, calcLabTotal, calcDrawingMidConv, calcDrawingTotal, roundMark, theoryMid, drawingMid,
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL,
 } from "./marksCalc";
@@ -40256,7 +40261,7 @@ function buildTheorySheet(sub, students, data) {
     const a = assign[st.roll] || {};
     const pA1 = calcPartA(m1), pA2 = calcPartA(m2);
     const pBc1 = calcPartBConv(m1), pBc2 = calcPartBConv(m2);
-    const t1 = pA1 + pBc1, t2 = pA2 + pBc2;
+    const t1 = theoryMid(m1), t2 = theoryMid(m2);
     const fi = calcFinalInternal(t1, t2);
     const av = calcAssignment(a.a1, a.a2, hasA2);
     const q = (marks, n) => calcQ(marks[`b${n}a`], marks[`b${n}b`]);
@@ -40280,7 +40285,7 @@ function buildTheorySheet(sub, students, data) {
       pBc2||"", t2||"",
       fi||"", a.a1||"",
       ...(hasA2 ? [a.a2||""] : []),
-      (fi + av)||"",
+      roundMark(fi + av)||"",
     ];
     return row;
   });
@@ -40306,7 +40311,7 @@ function buildDrawingSheet(sub, students, data) {
     const m1 = mid1[st.roll] || {};
     const m2 = mid2[st.roll] || {};
     const dd = Number(dayday[st.roll]) || 0;
-    const c1 = calcDrawingMidConv(m1), c2 = calcDrawingMidConv(m2);
+    const c1 = drawingMid(m1), c2 = drawingMid(m2);
     const fi = calcFinalInternal(c1, c2);
     const q = (marks, n) => calcQ(marks[`b${n}a`], marks[`b${n}b`]);
     return [
@@ -40323,7 +40328,7 @@ function buildDrawingSheet(sub, students, data) {
       m2.b4a||"",m2.b4b||"",q(m2,4)||"",
       m2.b5a||"",m2.b5b||"",q(m2,5)||"",
       m2.b6a||"",m2.b6b||"",q(m2,6)||"", c2||"",
-      fi||"", dd||"", (fi+dd)||"",
+      fi||"", dd||"", roundMark(fi+dd)||"",
     ];
   });
 
@@ -40363,16 +40368,16 @@ function buildConsolidatedSheet(subjects, students, allData) {
       if (isDrawingSubject(sub)) {
         const m1 = data.mid1?.[st.roll] || {}, m2 = data.mid2?.[st.roll] || {};
         const dd = Number(data.dayday?.[st.roll]) || 0;
-        const fi = calcFinalInternal(calcDrawingMidConv(m1), calcDrawingMidConv(m2));
-        return (fi + dd) || "";
+        const fi = calcFinalInternal(drawingMid(m1), drawingMid(m2));
+        return roundMark(fi + dd) || "";
       }
       // Theory
       const m1 = data.mid1?.[st.roll] || {}, m2 = data.mid2?.[st.roll] || {};
       const a = data.assignment?.[st.roll] || {};
       const hasA2 = students.some(s => data.assignment?.[s.roll]?.a2 !== undefined && data.assignment?.[s.roll]?.a2 !== "");
-      const fi = calcFinalInternal(calcMidTotal(m1), calcMidTotal(m2));
+      const fi = calcFinalInternal(theoryMid(m1), theoryMid(m2));
       const av = calcAssignment(a.a1, a.a2, hasA2);
-      return (fi + av) || "";
+      return roundMark(fi + av) || "";
     });
     return [st.roll, st.name||"", ...totals];
   });
@@ -40545,6 +40550,12 @@ export const DRAWING_MAX_TOTAL = 30;
 
 export const LAB_MAX_TOTAL = 40;
 
+// The one rounding rule for marks: .5 and above goes up to the next whole number, below .5 stays.
+// (12.5 -> 13, 12.4 -> 12.) The first step removes the computer's own decimal noise.
+export function roundMark(x) {
+  return Math.floor(Math.round((Number(x) || 0) * 1e6) / 1e6 + 0.5);
+}
+
 // Part A total — sum of 1A..1E (blank treated as 0)
 export function calcPartA(marks) {
   // marks = { a1, a2, a3, a4, a5 }
@@ -40573,6 +40584,9 @@ export function calcMidTotal(marks) {
   return calcPartA(marks) + calcPartBConv(marks);
 }
 
+// the mid marks as shown and as used for the final: whole numbers
+export function theoryMid(marks) { return roundMark(calcMidTotal(marks)); }
+
 // Drawing MID: same as Theory Part B (Q1-Q6, best of pairs) → converted to 15
 export function calcDrawingMidRaw(marks) {
   // marks = { b1a,b1b, b2a,b2b, b3a,b3b, b4a,b4b, b5a,b5b, b6a,b6b }
@@ -40583,11 +40597,13 @@ export function calcDrawingMidConv(marks) {
   return calcDrawingMidRaw(marks) * 15 / 30;
 }
 
-// Final internal = CEILING(MAX×0.8 + MIN×0.2)
+export function drawingMid(marks) { return roundMark(calcDrawingMidConv(marks)); }
+
+// Final internal = MAX×0.8 + MIN×0.2, rounded by the rule above
 export function calcFinalInternal(mid1Total, mid2Total) {
   const hi = Math.max(mid1Total, mid2Total);
   const lo = Math.min(mid1Total, mid2Total);
-  return Math.ceil(hi * 0.8 + lo * 0.2);
+  return roundMark(hi * 0.8 + lo * 0.2);
 }
 
 // Assignment: if any student has a2 entered → both assignments exist → use average
@@ -40596,27 +40612,27 @@ export function calcAssignment(a1, a2, hasA2) {
   const v1 = Number(a1) || 0;
   if (!hasA2) return v1; // only one assignment
   const v2 = Number(a2) || 0;
-  return Math.ceil((v1 + v2) / 2);
+  return roundMark((v1 + v2) / 2);
 }
 
 // Theory grand total
 export function calcTheoryTotal(mid1Marks, mid2Marks, a1, a2, hasA2) {
-  const final = calcFinalInternal(calcMidTotal(mid1Marks), calcMidTotal(mid2Marks));
+  const final = calcFinalInternal(theoryMid(mid1Marks), theoryMid(mid2Marks));
   const assign = calcAssignment(a1, a2, hasA2);
-  return Math.min(THEORY_MAX_TOTAL, final + assign);
+  return Math.min(THEORY_MAX_TOTAL, roundMark(final + assign));
 }
 
 // Drawing grand total
 export function calcDrawingTotal(mid1Marks, mid2Marks, dayDay) {
-  const final = calcFinalInternal(calcDrawingMidConv(mid1Marks), calcDrawingMidConv(mid2Marks));
-  return Math.min(DRAWING_MAX_TOTAL, final + (Number(dayDay) || 0));
+  const final = calcFinalInternal(drawingMid(mid1Marks), drawingMid(mid2Marks));
+  return Math.min(DRAWING_MAX_TOTAL, roundMark(final + (Number(dayDay) || 0)));
 }
 
 // Lab total
 export function calcLabTotal(marks) {
   // marks = { practical, script, viva, record }
   const t = ['practical','script','viva','record'].reduce((s,k) => s + (Number(marks?.[k]) || 0), 0);
-  return Math.min(LAB_MAX_TOTAL, t);
+  return Math.min(LAB_MAX_TOTAL, roundMark(t));
 }
 
 // Validate: returns error string or null
@@ -40705,6 +40721,43 @@ export function validateDayDayEntry(value) {
 
 
 === END_FILE: .\src\marks\marksCalc.js ===
+
+
+=== START_FILE: .\src\marks\rounding.test.js ===
+
+import { roundMark, theoryMid, drawingMid, calcFinalInternal, calcAssignment, calcLabTotal, calcTheoryTotal } from "./marksCalc";
+
+test(".5 and above goes up, below .5 stays", () => {
+  expect(roundMark(12.5)).toBe(13);
+  expect(roundMark(12.6)).toBe(13);
+  expect(roundMark(12.4)).toBe(12);
+  expect(roundMark(12.49)).toBe(12);
+  expect(roundMark(12)).toBe(12);
+  expect(roundMark(0)).toBe(0);
+});
+
+test("AR23 final: equal mids give the same mark, and no whole result is pushed up", () => {
+  expect(calcFinalInternal(7, 7)).toBe(7);             // used to give 8
+  expect(calcFinalInternal(12, 2)).toBe(10);           // used to give 11
+  for (let hi = 0; hi <= 25; hi++) {
+    for (let lo = 0; lo <= hi; lo++) {
+      const tenths = hi * 8 + lo * 2;
+      expect(calcFinalInternal(hi, lo)).toBe(Math.floor((tenths + 5) / 10));
+    }
+  }
+});
+
+test("mid, assignment and lab totals follow the same rule", () => {
+  expect(theoryMid({ a1: 2, b2a: 5 })).toBe(5);        // 2 + 2.5 = 4.5 -> 5
+  expect(drawingMid({ b1a: 3 })).toBe(2);              // 1.5 -> 2
+  expect(calcAssignment(4, 5, true)).toBe(5);          // 4.5 -> 5
+  expect(calcLabTotal({ practical: 10.4 })).toBe(10);
+  expect(calcLabTotal({ practical: 10.5 })).toBe(11);
+  expect(calcTheoryTotal({ a1: 2, a2: 2 }, { a1: 2, a2: 2 }, 3, "", false)).toBe(7);
+});
+
+
+=== END_FILE: .\src\marks\rounding.test.js ===
 
 
 === START_FILE: .\src\mentor\MentorPage.jsx ===

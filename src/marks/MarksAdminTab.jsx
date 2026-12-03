@@ -9,7 +9,7 @@ import * as XLSX from "xlsx";
 import { db } from "../firebase";
 import {
   calcPartA, calcQ, calcPartBConv, calcMidTotal, calcFinalInternal,
-  calcAssignment, calcLabTotal, calcDrawingMidConv, calcDrawingTotal,
+  calcAssignment, calcLabTotal, calcDrawingMidConv, calcDrawingTotal, roundMark, theoryMid, drawingMid,
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL,
 } from "./marksCalc";
@@ -54,7 +54,7 @@ function buildTheorySheet(sub, students, data) {
     const a = assign[st.roll] || {};
     const pA1 = calcPartA(m1), pA2 = calcPartA(m2);
     const pBc1 = calcPartBConv(m1), pBc2 = calcPartBConv(m2);
-    const t1 = pA1 + pBc1, t2 = pA2 + pBc2;
+    const t1 = theoryMid(m1), t2 = theoryMid(m2);
     const fi = calcFinalInternal(t1, t2);
     const av = calcAssignment(a.a1, a.a2, hasA2);
     const q = (marks, n) => calcQ(marks[`b${n}a`], marks[`b${n}b`]);
@@ -78,7 +78,7 @@ function buildTheorySheet(sub, students, data) {
       pBc2||"", t2||"",
       fi||"", a.a1||"",
       ...(hasA2 ? [a.a2||""] : []),
-      (fi + av)||"",
+      roundMark(fi + av)||"",
     ];
     return row;
   });
@@ -104,7 +104,7 @@ function buildDrawingSheet(sub, students, data) {
     const m1 = mid1[st.roll] || {};
     const m2 = mid2[st.roll] || {};
     const dd = Number(dayday[st.roll]) || 0;
-    const c1 = calcDrawingMidConv(m1), c2 = calcDrawingMidConv(m2);
+    const c1 = drawingMid(m1), c2 = drawingMid(m2);
     const fi = calcFinalInternal(c1, c2);
     const q = (marks, n) => calcQ(marks[`b${n}a`], marks[`b${n}b`]);
     return [
@@ -121,7 +121,7 @@ function buildDrawingSheet(sub, students, data) {
       m2.b4a||"",m2.b4b||"",q(m2,4)||"",
       m2.b5a||"",m2.b5b||"",q(m2,5)||"",
       m2.b6a||"",m2.b6b||"",q(m2,6)||"", c2||"",
-      fi||"", dd||"", (fi+dd)||"",
+      fi||"", dd||"", roundMark(fi+dd)||"",
     ];
   });
 
@@ -161,16 +161,16 @@ function buildConsolidatedSheet(subjects, students, allData) {
       if (isDrawingSubject(sub)) {
         const m1 = data.mid1?.[st.roll] || {}, m2 = data.mid2?.[st.roll] || {};
         const dd = Number(data.dayday?.[st.roll]) || 0;
-        const fi = calcFinalInternal(calcDrawingMidConv(m1), calcDrawingMidConv(m2));
-        return (fi + dd) || "";
+        const fi = calcFinalInternal(drawingMid(m1), drawingMid(m2));
+        return roundMark(fi + dd) || "";
       }
       // Theory
       const m1 = data.mid1?.[st.roll] || {}, m2 = data.mid2?.[st.roll] || {};
       const a = data.assignment?.[st.roll] || {};
       const hasA2 = students.some(s => data.assignment?.[s.roll]?.a2 !== undefined && data.assignment?.[s.roll]?.a2 !== "");
-      const fi = calcFinalInternal(calcMidTotal(m1), calcMidTotal(m2));
+      const fi = calcFinalInternal(theoryMid(m1), theoryMid(m2));
       const av = calcAssignment(a.a1, a.a2, hasA2);
-      return (fi + av) || "";
+      return roundMark(fi + av) || "";
     });
     return [st.roll, st.name||"", ...totals];
   });

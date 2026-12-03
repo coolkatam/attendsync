@@ -9,7 +9,7 @@ import { collection, doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase
 import { db } from "../firebase";
 import {
   calcPartA, calcQ, calcPartBConv, calcMidTotal, calcPartBRaw,
-  calcFinalInternal, calcAssignment, calcLabTotal,
+  calcFinalInternal, calcAssignment, calcLabTotal, roundMark, theoryMid, drawingMid,
   calcDrawingMidConv, calcDrawingMidRaw,
   validateTheory, validateLab,
   validateTheoryMid, validateDrawingMid, validateAssignmentEntry, validateDayDayEntry,
@@ -156,7 +156,7 @@ function TheoryMidSheet({ students, midData, onChange, locked }) {
             const qs = [2,3,4,5,6,7].map(n => calcQ(m[`b${n}a`], m[`b${n}b`]));
             const pBraw = calcPartBRaw(m);
             const pBc = Math.round(calcPartBConv(m) * 10) / 10;
-            const total = Math.round(pA + pBc);
+            const total = theoryMid(m);
             const { partA: partAErrors, pairs: pairErrors, hasError: rowError } = validateTheoryMid(m);
             return (
               <tr key={st.roll} style={{ background: i % 2 === 0 ? "transparent" : "var(--surface-1)" }}>
@@ -240,7 +240,7 @@ function DrawingMidSheet({ students, midData, onChange, locked }) {
                   </>
                 ))}
                 <AutoCell value={conv || ""} error={rowError} />
-                <GrandCell value={Math.round(conv) || ""} error={rowError} />
+                <GrandCell value={roundMark(conv) || ""} error={rowError} />
               </tr>
             );
           })}
@@ -455,8 +455,8 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
           const a = assign[st.roll]||{};
           const dd = Number(dayday[st.roll])||0;
           if (isDrawing) {
-            const c1 = Math.round(calcDrawingMidConv(m1)*10)/10;
-            const c2 = Math.round(calcDrawingMidConv(m2)*10)/10;
+            const c1 = drawingMid(m1);
+            const c2 = drawingMid(m2);
             const fi = calcFinalInternal(c1, c2);
             return (
               <tr key={st.roll} style={{ background: i%2===0?"transparent":"var(--surface-1)" }}>
@@ -466,13 +466,13 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
                 <td style={td("#E6F1FB","#185FA5")}>{c2||""}</td>
                 <td style={td("#FBEAF0","#993556")}>{fi||""}</td>
                 <td style={td("#FAEEDA","#854F0B")}>{dd||""}</td>
-                <td style={td("#E1F5EE","#0F6E56",600)}>{(fi+dd)||""}</td>
+                <td style={td("#E1F5EE","#0F6E56",600)}>{roundMark(fi+dd)||""}</td>
               </tr>
             );
           }
           const pA1=calcPartA(m1), pBc1=Math.round(calcPartBConv(m1)*10)/10;
           const pA2=calcPartA(m2), pBc2=Math.round(calcPartBConv(m2)*10)/10;
-          const t1=Math.round(pA1+pBc1), t2=Math.round(pA2+pBc2);
+          const t1=theoryMid(m1), t2=theoryMid(m2);
           const fi=calcFinalInternal(t1,t2);
           const av=calcAssignment(a.a1, a.a2, hasA2);
           return (
@@ -488,7 +488,7 @@ function ResultSheet({ students, data, isLab, isDrawing }) {
               <td style={td("#FBEAF0","#993556")}>{fi||""}</td>
               <td style={td("#FAEEDA","#854F0B")}>{a.a1||""}</td>
               {hasA2 && <td style={td("#FAEEDA","#854F0B")}>{a.a2||""}</td>}
-              <td style={td("#E1F5EE","#0F6E56",600)}>{(fi+av)||""}</td>
+              <td style={td("#E1F5EE","#0F6E56",600)}>{roundMark(fi+av)||""}</td>
             </tr>
           );
         })}

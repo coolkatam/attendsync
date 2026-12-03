@@ -132,7 +132,7 @@ export function Ar26ResultSheet({ students, data }) {
           })}
         </tbody>
       </table>
-      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8 }}>Final = 70% of the better mid + 30% of the other, rounded up. A mid not written counts as 0.</div>
+      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8 }}>Final = 70% of the better mid + 30% of the other. Decimals of .5 and above go up to the next mark. A mid not written counts as 0.</div>
     </div>
   );
 }

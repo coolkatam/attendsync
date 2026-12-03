@@ -4,8 +4,11 @@
 //   Descriptive  questions 1 to 4: parts (a) and (b), 8 marks per question; questions 5 and 6: 4 marks, no parts
 //                best of (1,2) + best of (3,4) + best of (5,6) = total out of 20
 //   Mid          MCQs + descriptive, out of 30
-//   Final        70% of the better mid + 30% of the other, rounded up, out of 30
+//   Final        70% of the better mid + 30% of the other, out of 30
+// Rounding (mid and final): .5 and above goes up to the next whole number, below .5 stays.
 // No assignment marks for now. AR26 Drawing and Lab are not built yet.
+
+import { roundMark } from "./marksCalc";
 
 export const AR26_MCQ_MAX = 10;
 export const AR26_MID_MAX = 30;
@@ -21,7 +24,7 @@ export const AR26_FIELDS = ["mcq", "q1a", "q1b", "q2a", "q2b", "q3a", "q3b", "q4
 export const isAR26 = section => !!section && section.regulation === "AR26";
 
 const num = v => Number(v) || 0;
-const clean = x => Math.round(x * 1e6) / 1e6;       // removes computer rounding noise before any rounding up
+const clean = x => Math.round(x * 1e6) / 1e6;       // removes the computer's own decimal noise
 
 // marks of one question: (a) + (b), or the single entry
 export function ar26Question(m, n) {
@@ -29,11 +32,11 @@ export function ar26Question(m, n) {
 }
 export const ar26Best = (m, pair) => Math.max(ar26Question(m, pair[0]), ar26Question(m, pair[1]));
 export const ar26Descriptive = m => clean(AR26_PAIRS.reduce((s, p) => s + ar26Best(m, p), 0));
-export const ar26Mid = m => clean(num(m && m.mcq) + ar26Descriptive(m));
+export const ar26Mid = m => roundMark(num(m && m.mcq) + ar26Descriptive(m));
 
 export function ar26Final(mid1, mid2) {
   const hi = Math.max(mid1, mid2), lo = Math.min(mid1, mid2);
-  return Math.ceil(clean(hi * 0.7 + lo * 0.3));
+  return roundMark(hi * 0.7 + lo * 0.3);
 }
 
 // has anything been typed for this student? (a typed 0 counts; an untouched row does not)

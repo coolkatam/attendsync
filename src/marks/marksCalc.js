@@ -17,6 +17,12 @@ export const DRAWING_MAX_TOTAL = 30;
 
 export const LAB_MAX_TOTAL = 40;
 
+// The one rounding rule for marks: .5 and above goes up to the next whole number, below .5 stays.
+// (12.5 -> 13, 12.4 -> 12.) The first step removes the computer's own decimal noise.
+export function roundMark(x) {
+  return Math.floor(Math.round((Number(x) || 0) * 1e6) / 1e6 + 0.5);
+}
+
 // Part A total — sum of 1A..1E (blank treated as 0)
 export function calcPartA(marks) {
   // marks = { a1, a2, a3, a4, a5 }
@@ -45,6 +51,9 @@ export function calcMidTotal(marks) {
   return calcPartA(marks) + calcPartBConv(marks);
 }
 
+// the mid marks as shown and as used for the final: whole numbers
+export function theoryMid(marks) { return roundMark(calcMidTotal(marks)); }
+
 // Drawing MID: same as Theory Part B (Q1-Q6, best of pairs) → converted to 15
 export function calcDrawingMidRaw(marks) {
   // marks = { b1a,b1b, b2a,b2b, b3a,b3b, b4a,b4b, b5a,b5b, b6a,b6b }
@@ -55,11 +64,13 @@ export function calcDrawingMidConv(marks) {
   return calcDrawingMidRaw(marks) * 15 / 30;
 }
 
-// Final internal = CEILING(MAX×0.8 + MIN×0.2)
+export function drawingMid(marks) { return roundMark(calcDrawingMidConv(marks)); }
+
+// Final internal = MAX×0.8 + MIN×0.2, rounded by the rule above
 export function calcFinalInternal(mid1Total, mid2Total) {
   const hi = Math.max(mid1Total, mid2Total);
   const lo = Math.min(mid1Total, mid2Total);
-  return Math.ceil(hi * 0.8 + lo * 0.2);
+  return roundMark(hi * 0.8 + lo * 0.2);
 }
 
 // Assignment: if any student has a2 entered → both assignments exist → use average
@@ -68,27 +79,27 @@ export function calcAssignment(a1, a2, hasA2) {
   const v1 = Number(a1) || 0;
   if (!hasA2) return v1; // only one assignment
   const v2 = Number(a2) || 0;
-  return Math.ceil((v1 + v2) / 2);
+  return roundMark((v1 + v2) / 2);
 }
 
 // Theory grand total
 export function calcTheoryTotal(mid1Marks, mid2Marks, a1, a2, hasA2) {
-  const final = calcFinalInternal(calcMidTotal(mid1Marks), calcMidTotal(mid2Marks));
+  const final = calcFinalInternal(theoryMid(mid1Marks), theoryMid(mid2Marks));
   const assign = calcAssignment(a1, a2, hasA2);
-  return Math.min(THEORY_MAX_TOTAL, final + assign);
+  return Math.min(THEORY_MAX_TOTAL, roundMark(final + assign));
 }
 
 // Drawing grand total
 export function calcDrawingTotal(mid1Marks, mid2Marks, dayDay) {
-  const final = calcFinalInternal(calcDrawingMidConv(mid1Marks), calcDrawingMidConv(mid2Marks));
-  return Math.min(DRAWING_MAX_TOTAL, final + (Number(dayDay) || 0));
+  const final = calcFinalInternal(drawingMid(mid1Marks), drawingMid(mid2Marks));
+  return Math.min(DRAWING_MAX_TOTAL, roundMark(final + (Number(dayDay) || 0)));
 }
 
 // Lab total
 export function calcLabTotal(marks) {
   // marks = { practical, script, viva, record }
   const t = ['practical','script','viva','record'].reduce((s,k) => s + (Number(marks?.[k]) || 0), 0);
-  return Math.min(LAB_MAX_TOTAL, t);
+  return Math.min(LAB_MAX_TOTAL, roundMark(t));
 }
 
 // Validate: returns error string or null
