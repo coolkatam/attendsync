@@ -41,39 +41,6 @@ const COORD_TILES = [
   { id: "users", title: "User Management", desc: "See the faculty and users in the portal and the roles they hold.", icon: IconUsers, color: "slate" },
 ];
 
-// ── Invite link card — each admin's shareable link for their own faculty ──
-function InviteLinkCard({ adminPhone }) {
-  const [copied, setCopied] = useState(false);
-  const link = window.location.origin + "/?admin=" + adminPhone;
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt("Copy this link:", link);
-    }
-  }
-
-  return (
-    <Card style={{ background: P.blueL, border: "none" }}>
-      <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>📨 Your faculty invite link</div>
-      <div style={{ fontSize: 12, color: P.gray, marginBottom: 10 }}>
-        Share this with your faculty. Anyone who registers through it will show up under your Users list for you to approve.
-      </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <div style={{ flex: 1, background: "#fff", borderRadius: 8, padding: "8px 10px", fontSize: 12, color: P.blue, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {link}
-        </div>
-        <Btn small variant={copied ? "success" : "primary"} onClick={copyLink}>
-          {copied ? "✓ Copied!" : "Copy"}
-        </Btn>
-      </div>
-    </Card>
-  );
-}
-
 export default function AdminApp({ user, onLogout }) {
   const [screen,   setScreen]   = useState("home");
   const [homeTab,  setHomeTab]  = useState(null); // null = show the home hub
@@ -399,7 +366,7 @@ export default function AdminApp({ user, onLogout }) {
         <>
 
         {/* Invite link */}
-        <InviteLinkCard adminPhone={user.phone} />
+        
 
         {/* Stats */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
@@ -1602,7 +1569,7 @@ function SubjectCard({ sub, section, editId, setEditId, fl, setFl, facultyList, 
             <FacultyListEditor list={fl} onChange={setFl} facultyOptions={facultyOptions} />
           ) : (
             <div style={{ fontSize: 12, color: P.gray, marginBottom: 10 }}>
-              No approved faculty available to assign yet. Share your invite link and approve faculty first.
+              No faculty available to assign yet. The HoD adds faculty under User Management.
             </div>
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>

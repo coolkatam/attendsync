@@ -8,7 +8,8 @@
 
 import { contactOf } from "../utils";
 import React, { useState, useEffect, useRef } from "react";
-import { collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot } from "firebase/firestore";
+import { MASTER_ADMIN_PHONE } from "../utils";
 import * as XLSX from "xlsx";
 import { db } from "../firebase";
 import { P, Btn, Card, Badge, Fld, Sel, TopBar, Spinner } from "../components/UI";
@@ -21,16 +22,38 @@ import {
 export default function OriginalSectionsScreen({ user, onBack }) {
   const [screen, setScreen] = useState("list"); // list | new | detail
   const [sections, setSections] = useState([]);
+  const [trashed, setTrashed] = useState([]);
   const [secId, setSecId] = useState(null);
+  const isMaster = user.phone === MASTER_ADMIN_PHONE;   // only the master admin removes or restores a section
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, "originalSections"), snap => {
-      setSections(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => !s.deleted));
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setSections(all.filter(s => !s.deleted));
+      setTrashed(all.filter(s => s.deleted));
       setLoading(false);
     });
     return unsub;
   }, []);
+
+  async function trashSection(sec) {
+    if (!window.confirm("Move '" + sec.name + "' to Trash? It disappears from the list, but nothing is deleted: you can restore it from the Trash below.")) return;
+    await updateDoc(doc(db, "originalSections", sec.id), { deleted: true, deletedAt: new Date().toISOString(), deletedBy: user.phone });
+  }
+  async function restoreSection(sec) {
+    await updateDoc(doc(db, "originalSections", sec.id), { deleted: false, deletedAt: deleteField(), deletedBy: deleteField() });
+  }
+
+  // the real, permanent delete: only from the Trash, only by the master admin; the section's marks go with it
+  async function deleteForever(sec) {
+    if (!window.confirm("Permanently delete '" + sec.name + "', its student list and any marks entered for it? This cannot be undone.")) return;
+    try {
+      for (const sub of sec.subjects || []) await deleteDoc(doc(db, "internalMarksOriginal", sec.id, "subjects", sub.id));
+      await deleteDoc(doc(db, "internalMarksOriginal", sec.id));
+      await deleteDoc(doc(db, "originalSections", sec.id));
+    } catch (e) { window.alert("Could not delete (" + e.message + ")."); }
+  }
 
   if (loading) return <Spinner />;
 
@@ -69,8 +92,28 @@ export default function OriginalSectionsScreen({ user, onBack }) {
               </div>
               <span style={{ color: P.gray, fontSize: 20 }}>›</span>
             </div>
+            {isMaster && <div style={{ textAlign: "right", marginTop: 8 }}><Btn small variant="ghost" onClick={() => trashSection(sec)}>Move to Trash</Btn></div>}
           </Card>
         ))}
+        {isMaster && trashed.length > 0 && (
+          <div style={{ marginTop: 24 }}>
+            <div style={{ fontWeight: 600, fontSize: 14, color: P.gray, marginBottom: 8 }}>Trash ({trashed.length})</div>
+            {trashed.map(sec => (
+              <Card key={sec.id}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{sec.name}</div>
+                    <div style={{ fontSize: 12.5, color: P.gray }}>{sec.students?.length || 0} students · {sec.subjects?.length || 0} subjects</div>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Btn small variant="outline" onClick={() => restoreSection(sec)}>Restore</Btn>
+                    <Btn small variant="danger" onClick={() => deleteForever(sec)}>Delete permanently</Btn>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
