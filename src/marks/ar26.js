@@ -4,7 +4,7 @@
 //   Descriptive  questions 1 to 4: parts (a) and (b), 8 marks per question; questions 5 and 6: 4 marks, no parts
 //                best of (1,2) + best of (3,4) + best of (5,6) = total out of 20
 //   Mid          MCQs + descriptive, out of 30
-//   Final        70% of the better mid + 30% of the other, out of 30
+//   Final        80% of the better mid + 20% of the other, out of 30 (the same weighting as AR23)
 // Rounding (mid and final): .5 and above goes up to the next whole number, below .5 stays.
 // No assignment marks for now. AR26 Drawing and Lab are not built yet.
 
@@ -36,7 +36,7 @@ export const ar26Mid = m => roundMark(num(m && m.mcq) + ar26Descriptive(m));
 
 export function ar26Final(mid1, mid2) {
   const hi = Math.max(mid1, mid2), lo = Math.min(mid1, mid2);
-  return roundMark(hi * 0.7 + lo * 0.3);
+  return roundMark(hi * 0.8 + lo * 0.2);
 }
 
 // has anything been typed for this student? (a typed 0 counts; an untouched row does not)

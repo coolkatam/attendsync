@@ -19,20 +19,20 @@ test("descriptive is the best of each pair, out of 20, and the mid adds the MCQs
   expect(ar26Mid(m)).toBe(21);
 });
 
-test("the final is 70% of the better mid plus 30% of the other, rounded half up", () => {
-  expect(ar26Final(24, 20)).toBe(23);            // 22.8
-  expect(ar26Final(23, 20)).toBe(22);            // 22.1 stays 22
-  expect(ar26Final(15, 10)).toBe(14);            // 13.5 goes up
+test("the final is 80% of the better mid plus 20% of the other, rounded by the .5 rule", () => {
+  expect(ar26Final(24, 20)).toBe(23);            // 23.2 stays 23
+  expect(ar26Final(23, 20)).toBe(22);            // 22.4 stays 22
+  expect(ar26Final(15, 13)).toBe(15);            // 14.6 goes up
   expect(ar26Final(20, 24)).toBe(23);            // order does not matter
   expect(ar26Final(30, 30)).toBe(30);
   expect(ar26Final(0, 0)).toBe(0);
-  expect(ar26Final(20, 0)).toBe(14);             // a mid not written counts as 0
+  expect(ar26Final(20, 0)).toBe(16);             // a mid not written counts as 0
 });
 
 test("a whole-number result is never pushed up by one", () => {
   for (let hi = 0; hi <= 30; hi++) {
     for (let lo = 0; lo <= hi; lo++) {
-      const tenths = hi * 7 + lo * 3;               // whole-number arithmetic
+      const tenths = hi * 8 + lo * 2;               // whole-number arithmetic
       expect(ar26Final(hi, lo)).toBe(Math.floor((tenths + 5) / 10));
     }
   }
@@ -75,7 +75,7 @@ test("the mid sheet has the sample's columns and no (b) for questions 5 and 6", 
 
 test("the result sheet shows the final, and Drawing and Lab say under development", () => {
   render(<Ar26ResultSheet students={students} data={{ mid1: { "26A01": { mcq: 8, q1a: 8, q3a: 8 } }, mid2: { "26A01": { mcq: 10, q1a: 8, q3a: 8, q5: 4 } } }} />);
-  expect(screen.getByText("28")).toBeTruthy();                 // 30 x 0.7 + 24 x 0.3 = 28.2 stays 28
+  expect(screen.getByText("29")).toBeTruthy();                 // 30 x 0.8 + 24 x 0.2 = 28.8 -> 29
 });
 
 test("the notice for AR26 Lab", () => {
