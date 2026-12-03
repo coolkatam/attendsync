@@ -16,6 +16,8 @@ import {
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL, THEORY_MAX_ASSIGNMENT, DRAWING_MAX_DAYDAY,
 } from "./marksCalc";
+import { isAR26, validateAr26 } from "./ar26";
+import { Ar26MidSheet, Ar26ResultSheet, UnderDevelopment } from "./Ar26Sheets";
 
 const BLUE = "#1a56a0";
 
@@ -506,7 +508,15 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
   const isDrawing = isDrawingSubject(subject);
   const marksCollection = kind === "original" ? "internalMarksOriginal" : "internalMarks";
 
-  const tabs = isLab
+  // AR26 has its own theory pattern; its Drawing and Lab are not built yet
+  const ar26 = isAR26(section);
+  const pending = ar26 && (isLab || isDrawing);
+
+  const tabs = pending
+    ? []
+    : ar26
+    ? ["MID-1", "MID-2", "Result"]
+    : isLab
     ? ["Lab Internal", "Result"]
     : isDrawing
     ? ["MID-1", "MID-2", "Day-to-day", "Result"]
@@ -544,7 +554,12 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
   // currently open) — Lock marks finalizes everything, so it needs to know
   // about problems on tabs the faculty isn't looking at right now.
   let invalidCount = 0;
-  if (!isLab) {
+  if (ar26 && !pending) {
+    students.forEach(st => {
+      if (validateAr26(data.mid1?.[st.roll]).hasError) invalidCount++;
+      if (validateAr26(data.mid2?.[st.roll]).hasError) invalidCount++;
+    });
+  } else if (!ar26 && !isLab) {
     students.forEach(st => {
       if (isDrawing) {
         if (validateDrawingMid(data.mid1?.[st.roll]).hasError) invalidCount++;
@@ -632,7 +647,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
         <button onClick={onBack} style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 13.5, cursor: "pointer" }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 600 }}>{subject.name}</div>
-          <div style={{ fontSize: 13.5, opacity: .8 }}>{section.name} · {isLab ? "Lab" : isDrawing ? "Drawing" : "Theory"} · {isLab ? 40 : 30} marks</div>
+          <div style={{ fontSize: 13.5, opacity: .8 }}>{section.name}{section.regulation ? " · " + section.regulation : ""} · {isLab ? "Lab" : isDrawing ? "Drawing" : "Theory"}{pending ? "" : " · " + (isLab ? 40 : 30) + " marks"}</div>
         </div>
         <span style={{ fontSize: 12.5, fontWeight: 600, background: kind === "original" ? "#FAEEDA" : "rgba(255,255,255,0.18)", color: kind === "original" ? "#854F0B" : "#fff", borderRadius: 20, padding: "3px 10px" }}>
           {kind === "original" ? "Paper valuation" : "My taught section"}
@@ -644,7 +659,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
             ⚠ {invalidCount} invalid {invalidCount === 1 ? "entry" : "entries"}
           </span>
         )}
-        {!noValuationRights && !locked && (
+        {!noValuationRights && !locked && !pending && (
           <button onClick={handleLock} disabled={locking || invalidCount > 0}
             title={invalidCount > 0 ? "Fix all invalid entries before locking" : undefined}
             style={{ fontSize: 13.5, background: invalidCount > 0 ? "rgba(255,255,255,0.4)" : "#fff", color: BLUE, border: "none", borderRadius: 6, padding: "5px 12px", cursor: invalidCount > 0 ? "not-allowed" : "pointer", fontWeight: 600, opacity: invalidCount > 0 ? 0.7 : 1 }}>
@@ -662,6 +677,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
         ))}
       </div>
 
+      {pending ? <UnderDevelopment what={isLab ? "Lab" : "Drawing"} /> : (
       <div style={{ padding: 12 }}>
         {noValuationRights && tab !== "Result" && (
           <div style={{ fontSize: 13.5, fontWeight: 600, color: "#854F0B", background: "#FAEEDA", border: "1px solid #f0d9ae", borderRadius: 8, padding: "10px 14px", marginBottom: 10 }}>
@@ -674,31 +690,36 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
           </div>
         )}
 
-        {isLab && tab === "Lab Internal" && (
+        {ar26 && tab === "MID-1" && <Ar26MidSheet title="MID-I" students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} onKeyDown={handleGridKeyDown} />}
+        {ar26 && tab === "MID-2" && <Ar26MidSheet title="MID-II" students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} onKeyDown={handleGridKeyDown} />}
+        {ar26 && tab === "Result" && <Ar26ResultSheet students={students} data={data} />}
+
+        {!ar26 && isLab && tab === "Lab Internal" && (
           <LabSheet students={students} labData={data.lab} onChange={handleLabChange} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "MID-1" && (
+        {!ar26 && !isLab && !isDrawing && tab === "MID-1" && (
           <TheoryMidSheet students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "MID-2" && (
+        {!ar26 && !isLab && !isDrawing && tab === "MID-2" && (
           <TheoryMidSheet students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "Assignment" && (
+        {!ar26 && !isLab && !isDrawing && tab === "Assignment" && (
           <AssignmentSheet students={students} assignData={data.assignment} onChange={handleAssignChange} locked={readOnly} />
         )}
-        {isDrawing && tab === "MID-1" && (
+        {!ar26 && isDrawing && tab === "MID-1" && (
           <DrawingMidSheet students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} />
         )}
-        {isDrawing && tab === "MID-2" && (
+        {!ar26 && isDrawing && tab === "MID-2" && (
           <DrawingMidSheet students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} />
         )}
-        {isDrawing && tab === "Day-to-day" && (
+        {!ar26 && isDrawing && tab === "Day-to-day" && (
           <DayDaySheet students={students} ddData={data.dayday} onChange={handleDayDayChange} locked={readOnly} />
         )}
-        {tab === "Result" && (
+        {!ar26 && tab === "Result" && (
           <ResultSheet students={students} data={data} isLab={isLab} isDrawing={isDrawing} />
         )}
       </div>
+      )}
     </div>
   );
 }

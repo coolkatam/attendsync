@@ -18914,7 +18914,9 @@ service firebase.storage {
       "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_emp3.js\")",
       "Bash(git revert *)",
       "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_orig.js\")",
-      "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_orig2.js\")"
+      "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_orig2.js\")",
+      "Bash(sed -n '/export function validateTheoryMid/,/^}/p;/export function isLabSubject/,/^}/p;/export function isDrawingSubject/,/^}/p' src/marks/marksCalc.js)",
+      "Bash(node -e 'let bad=[];for\\(let hi=0;hi<=25;hi++\\){for\\(let lo=0;lo<=hi;lo++\\){const a=Math.ceil\\(hi*0.8+lo*0.2\\), b=Math.ceil\\(Math.round\\(\\(hi*0.8+lo*0.2\\)*1e6\\)/1e6\\); if\\(a!==b\\) bad.push\\(hi+\"/\"+lo+\" gives \"+a+\" should be \"+b\\)}} console.log\\(\"AR23 whole-number cases wrong:\",bad.length, bad.slice\\(0,6\\)\\)')"
     ]
   }
 }
@@ -39015,6 +39017,310 @@ test("the Master Admin link opens the mobile number and PIN sign-in", () => {
 === END_FILE: .\src\login\LandingLogin.test.js ===
 
 
+=== START_FILE: .\src\marks\ar26.js ===
+
+// src/marks/ar26.js
+// AR26 theory internal marks (Mid exams only for now).
+//   MCQs         one mark per student, out of 10
+//   Descriptive  questions 1 to 4: parts (a) and (b), 8 marks per question; questions 5 and 6: 4 marks, no parts
+//                best of (1,2) + best of (3,4) + best of (5,6) = total out of 20
+//   Mid          MCQs + descriptive, out of 30
+//   Final        70% of the better mid + 30% of the other, rounded up, out of 30
+// No assignment marks for now. AR26 Drawing and Lab are not built yet.
+
+export const AR26_MCQ_MAX = 10;
+export const AR26_MID_MAX = 30;
+export const AR26_DESC_MAX = 20;
+export const AR26_QUESTIONS = [
+  { n: 1, max: 8, parts: true }, { n: 2, max: 8, parts: true },
+  { n: 3, max: 8, parts: true }, { n: 4, max: 8, parts: true },
+  { n: 5, max: 4, parts: false }, { n: 6, max: 4, parts: false },
+];
+export const AR26_PAIRS = [[1, 2], [3, 4], [5, 6]];
+export const AR26_FIELDS = ["mcq", "q1a", "q1b", "q2a", "q2b", "q3a", "q3b", "q4a", "q4b", "q5", "q6"];
+
+export const isAR26 = section => !!section && section.regulation === "AR26";
+
+const num = v => Number(v) || 0;
+const clean = x => Math.round(x * 1e6) / 1e6;       // removes computer rounding noise before any rounding up
+
+// marks of one question: (a) + (b), or the single entry
+export function ar26Question(m, n) {
+  return n <= 4 ? clean(num(m && m["q" + n + "a"]) + num(m && m["q" + n + "b"])) : num(m && m["q" + n]);
+}
+export const ar26Best = (m, pair) => Math.max(ar26Question(m, pair[0]), ar26Question(m, pair[1]));
+export const ar26Descriptive = m => clean(AR26_PAIRS.reduce((s, p) => s + ar26Best(m, p), 0));
+export const ar26Mid = m => clean(num(m && m.mcq) + ar26Descriptive(m));
+
+export function ar26Final(mid1, mid2) {
+  const hi = Math.max(mid1, mid2), lo = Math.min(mid1, mid2);
+  return Math.ceil(clean(hi * 0.7 + lo * 0.3));
+}
+
+// has anything been typed for this student? (a typed 0 counts; an untouched row does not)
+export const ar26Entered = m => AR26_FIELDS.some(f => m && m[f] !== undefined && m[f] !== "" && m[f] !== null);
+
+// which entries are wrong: { mcq: true, questions: { 1: true, ... }, hasError }
+export function validateAr26(m) {
+  const bad = v => v !== undefined && v !== "" && v !== null && (Number(v) < 0 || Number.isNaN(Number(v)));
+  const mcq = bad(m && m.mcq) || num(m && m.mcq) > AR26_MCQ_MAX;
+  const questions = {};
+  AR26_QUESTIONS.forEach(q => {
+    const fields = q.parts ? ["q" + q.n + "a", "q" + q.n + "b"] : ["q" + q.n];
+    if (fields.some(f => bad(m && m[f])) || ar26Question(m, q.n) > q.max) questions[q.n] = true;
+  });
+  return { mcq, questions, hasError: mcq || Object.keys(questions).length > 0 };
+}
+
+
+=== END_FILE: .\src\marks\ar26.js ===
+
+
+=== START_FILE: .\src\marks\ar26.test.js ===
+
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import { ar26Question, ar26Descriptive, ar26Mid, ar26Final, ar26Entered, validateAr26, isAR26 } from "./ar26";
+import { Ar26MidSheet, Ar26ResultSheet, UnderDevelopment } from "./Ar26Sheets";
+
+const full = { mcq: 10, q1a: 8, q2a: 4, q2b: 4, q3a: 3, q3b: 5, q4a: 2, q5: 4, q6: 1 };
+
+test("questions 1-4 add (a) and (b); 5 and 6 are single", () => {
+  expect(ar26Question(full, 1)).toBe(8);
+  expect(ar26Question(full, 2)).toBe(8);
+  expect(ar26Question(full, 5)).toBe(4);
+});
+
+test("descriptive is the best of each pair, out of 20, and the mid adds the MCQs", () => {
+  expect(ar26Descriptive(full)).toBe(20);
+  expect(ar26Mid(full)).toBe(30);
+  const m = { mcq: 7, q1a: 3, q2a: 5, q3a: 6, q4b: 2, q5: 1, q6: 3 };
+  expect(ar26Descriptive(m)).toBe(5 + 6 + 3);
+  expect(ar26Mid(m)).toBe(21);
+});
+
+test("the final is 70% of the better mid plus 30% of the other, rounded up", () => {
+  expect(ar26Final(24, 20)).toBe(23);            // 22.8
+  expect(ar26Final(20, 24)).toBe(23);            // order does not matter
+  expect(ar26Final(30, 30)).toBe(30);
+  expect(ar26Final(0, 0)).toBe(0);
+  expect(ar26Final(20, 0)).toBe(14);             // a mid not written counts as 0
+});
+
+test("a whole-number result is never pushed up by one", () => {
+  for (let hi = 0; hi <= 30; hi++) {
+    for (let lo = 0; lo <= hi; lo++) {
+      const exact = (hi * 7 + lo * 3) / 10;        // whole-number arithmetic
+      expect(ar26Final(hi, lo)).toBe(Math.ceil(exact));
+    }
+  }
+});
+
+test("anything over the maximum is flagged", () => {
+  expect(validateAr26(full).hasError).toBe(false);
+  expect(validateAr26({ mcq: 11 }).mcq).toBe(true);
+  expect(validateAr26({ q1a: 5, q1b: 4 }).questions[1]).toBe(true);
+  expect(validateAr26({ q4a: 9 }).questions[4]).toBe(true);
+  expect(validateAr26({ q5: 5 }).questions[5]).toBe(true);
+  expect(validateAr26({ q6: -1 }).questions[6]).toBe(true);
+  expect(validateAr26({ q3a: 4, q3b: 4, q5: 4 }).hasError).toBe(false);
+});
+
+test("a typed zero counts as an entry, an untouched row does not", () => {
+  expect(ar26Entered({})).toBe(false);
+  expect(ar26Entered({ mcq: "" })).toBe(false);
+  expect(ar26Entered({ mcq: 0 })).toBe(true);
+});
+
+test("only sections marked AR26 use this pattern", () => {
+  expect(isAR26({ regulation: "AR26" })).toBe(true);
+  expect(isAR26({ regulation: "AR23" })).toBe(false);
+  expect(isAR26({})).toBe(false);
+});
+
+const students = [{ roll: "26A01", name: "Student One" }];
+
+test("the mid sheet has the sample's columns and no (b) for questions 5 and 6", () => {
+  render(<Ar26MidSheet title="MID-I" students={students} midData={{ "26A01": full }} onChange={() => {}} locked={false} />);
+  expect(screen.getByText("DESCRIPTIVE (MID-I)")).toBeTruthy();
+  ["1(a)", "1(b)", "4(b)"].forEach(h => expect(screen.getByText(h)).toBeTruthy());
+  expect(screen.queryByText("5(b)")).toBeNull();
+  expect(screen.queryByText("6(b)")).toBeNull();
+  expect(screen.getByText("30")).toBeTruthy();                 // the mid total for this student
+  expect(screen.getByLabelText("26A01 q5")).toBeTruthy();
+  expect(screen.queryByLabelText("26A01 q5b")).toBeNull();
+});
+
+test("the result sheet shows the final, and Drawing and Lab say under development", () => {
+  render(<Ar26ResultSheet students={students} data={{ mid1: { "26A01": { mcq: 8, q1a: 8, q3a: 8 } }, mid2: { "26A01": { mcq: 10, q1a: 8, q3a: 8, q5: 4 } } }} />);
+  expect(screen.getByText("29")).toBeTruthy();                 // 30 x 0.7 + 24 x 0.3 = 28.2, rounded up
+});
+
+test("the notice for AR26 Lab", () => {
+  render(<UnderDevelopment what="Lab" />);
+  expect(screen.getByText("Under development")).toBeTruthy();
+});
+
+
+=== END_FILE: .\src\marks\ar26.test.js ===
+
+
+=== START_FILE: .\src\marks\Ar26Sheets.jsx ===
+
+// src/marks/Ar26Sheets.jsx
+// The AR26 screens: Mid entry sheet, result sheet, and the "under development" notice for Drawing and Lab.
+
+import React from "react";
+import {
+  AR26_MCQ_MAX, AR26_PAIRS, AR26_QUESTIONS, ar26Best, ar26Descriptive, ar26Mid, ar26Final, ar26Entered, validateAr26,
+} from "./ar26";
+
+const cell = { border: "0.5px solid var(--border, #cfd6de)", padding: 0, textAlign: "center" };
+const th = (bg, color, width) => ({ padding: "6px 5px", textAlign: "center", fontWeight: 600, fontSize: 12.5, background: bg, color, border: "0.5px solid var(--border, #cfd6de)", width, lineHeight: 1.25 });
+const computed = (bg, color, size = 13) => ({ ...cell, padding: "3px 6px", fontWeight: 700, fontSize: size, background: bg, color });
+const wrong = { ...cell, padding: "3px 6px", fontWeight: 700, background: "#fee2e2", color: "#991b1b" };
+
+function Entry({ value, onChange, onKeyDown, readOnly, warn, max, label }) {
+  return (
+    <input type="number" min="0" max={max} className="marks-input" aria-label={label}
+      value={value === undefined || value === null ? "" : value}
+      onChange={e => onChange(e.target.value === "" ? "" : Number(e.target.value))}
+      onKeyDown={onKeyDown} readOnly={readOnly}
+      title={warn ? "More than the maximum allowed (" + max + ")" : undefined}
+      style={{ width: 40, height: 30, boxSizing: "border-box", padding: 2, borderRadius: 4, textAlign: "center", fontSize: 14, fontWeight: 600, cursor: readOnly ? "default" : "text",
+        border: readOnly ? "1px solid #e0e0e0" : warn ? "2px solid #dc2626" : "1px solid #b0c4de",
+        background: readOnly ? "#f5f5f5" : warn ? "#fee2e2" : "#fff", color: readOnly ? "#888" : warn ? "#991b1b" : "#222" }} />
+  );
+}
+
+export function Ar26MidSheet({ students, midData, onChange, locked, onKeyDown, title }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", fontSize: 12.5, width: "100%", minWidth: 980 }}>
+        <thead>
+          <tr>
+            <th rowSpan={2} style={th("var(--surface-1, #f3f5f8)", "#5b6673", 90)}>Roll</th>
+            <th rowSpan={2} style={{ ...th("var(--surface-1, #f3f5f8)", "#5b6673", 150), textAlign: "left" }}>Name</th>
+            <th rowSpan={2} style={th("#E1F5EE", "#085041", 56)}>MCQs<br />({AR26_MCQ_MAX})</th>
+            <th colSpan={14} style={th("#E6F1FB", "#0C447C")}>DESCRIPTIVE ({title})</th>
+            <th rowSpan={2} style={th("#EEEDFE", "#26215C", 60)}>30<br />Marks</th>
+          </tr>
+          <tr>
+            {AR26_PAIRS.map(pair => (
+              <React.Fragment key={pair[0]}>
+                {pair.map(n => AR26_QUESTIONS[n - 1].parts ? (
+                  <React.Fragment key={n}>
+                    <th style={th("#E6F1FB", "#185FA5", 44)}>{n}(a)</th>
+                    <th style={th("#E6F1FB", "#185FA5", 44)}>{n}(b)</th>
+                  </React.Fragment>
+                ) : <th key={n} style={th("#E6F1FB", "#185FA5", 44)}>{n}<br /><span style={{ fontWeight: 400 }}>(4)</span></th>)}
+                <th style={th("#B5D4F4", "#0C447C", 58)}>Best of<br />({pair[0]} &amp; {pair[1]})</th>
+              </React.Fragment>
+            ))}
+            <th style={th("#85B7EB", "#042C53", 52)}>Total<br />(20)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {students.map((st, i) => {
+            const m = (midData && midData[st.roll]) || {};
+            const v = validateAr26(m);
+            const any = ar26Entered(m);
+            const input = (field, max, warn) => (
+              <td key={field} style={cell}>
+                <Entry value={m[field]} max={max} warn={warn} readOnly={locked} onKeyDown={onKeyDown} label={st.roll + " " + field} onChange={val => onChange(st.roll, field, val)} />
+              </td>
+            );
+            return (
+              <tr key={st.roll} style={{ background: i % 2 === 0 ? "transparent" : "var(--surface-1, #f7f9fb)" }}>
+                <td style={{ ...cell, padding: "5px 6px", fontSize: 12, whiteSpace: "nowrap" }}>{st.roll}</td>
+                <td style={{ ...cell, padding: "5px 8px", textAlign: "left", whiteSpace: "nowrap", fontSize: 13.5 }}>{st.name || ""}</td>
+                {input("mcq", AR26_MCQ_MAX, v.mcq)}
+                {AR26_PAIRS.map(pair => {
+                  const pairBad = v.questions[pair[0]] || v.questions[pair[1]];
+                  return (
+                    <React.Fragment key={pair[0]}>
+                      {pair.map(n => AR26_QUESTIONS[n - 1].parts ? (
+                        <React.Fragment key={n}>
+                          {input("q" + n + "a", 8, v.questions[n])}
+                          {input("q" + n + "b", 8, v.questions[n])}
+                        </React.Fragment>
+                      ) : <React.Fragment key={n}>{input("q" + n, 4, v.questions[n])}</React.Fragment>)}
+                      {pairBad ? <td style={wrong}>!</td> : <td style={computed("#E6F1FB", "#0C447C")}>{any ? ar26Best(m, pair) : ""}</td>}
+                    </React.Fragment>
+                  );
+                })}
+                {Object.keys(v.questions).length ? <td style={wrong}>!</td> : <td style={computed("#D6E8FA", "#042C53")}>{any ? ar26Descriptive(m) : ""}</td>}
+                {v.hasError ? <td style={wrong}>!</td> : <td style={computed("#EEEDFE", "#26215C", 14)}>{any ? ar26Mid(m) : ""}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8, lineHeight: 1.6 }}>
+        Questions 1 to 4 carry 8 marks each: enter all 8 under (a), or split them between (a) and (b). Questions 5 and 6 carry 4 marks each. A box turns red if it goes over.
+      </div>
+    </div>
+  );
+}
+
+export function Ar26ResultSheet({ students, data }) {
+  const mid1 = (data && data.mid1) || {}, mid2 = (data && data.mid2) || {};
+  const c = (bg, color, fw) => ({ padding: "8px 10px", textAlign: "center", fontSize: 14, background: bg || "#fff", color: color || "#222", fontWeight: fw || 400, border: "1px solid #c8c8c8" });
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", fontSize: 14, width: "100%", minWidth: 780 }}>
+        <thead>
+          <tr>
+            <th style={c("var(--surface-1, #f3f5f8)", "#5b6673", 500)}>Roll No</th>
+            <th style={{ ...c("var(--surface-1, #f3f5f8)", "#5b6673", 500), textAlign: "left" }}>Name</th>
+            {["MID-1 MCQs (10)", "MID-1 Descriptive (20)", "MID-1 (30)", "MID-2 MCQs (10)", "MID-2 Descriptive (20)", "MID-2 (30)"].map(h => <th key={h} style={c("#E6F1FB", "#185FA5", 500)}>{h}</th>)}
+            <th style={c("#E1F5EE", "#0F6E56", 600)}>Final (30)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {students.map(st => {
+            const a = mid1[st.roll] || {}, b = mid2[st.roll] || {};
+            const e1 = ar26Entered(a), e2 = ar26Entered(b);
+            const bad = validateAr26(a).hasError || validateAr26(b).hasError;
+            const mids = (m, e) => (
+              <>
+                <td style={c()}>{e && m.mcq !== "" && m.mcq !== undefined ? m.mcq : ""}</td>
+                <td style={c()}>{e ? ar26Descriptive(m) : ""}</td>
+                <td style={c("#E6F1FB", "#185FA5", 600)}>{e ? ar26Mid(m) : ""}</td>
+              </>
+            );
+            return (
+              <tr key={st.roll}>
+                <td style={c()}>{st.roll}</td>
+                <td style={{ ...c(), textAlign: "left" }}>{st.name || ""}</td>
+                {mids(a, e1)}
+                {mids(b, e2)}
+                <td style={bad ? c("#fee2e2", "#991b1b", 700) : c("#E1F5EE", "#0F6E56", 700)}>{bad ? "!" : e1 || e2 ? ar26Final(ar26Mid(a), ar26Mid(b)) : ""}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div style={{ fontSize: 12.5, color: "var(--text-muted, #5b6673)", marginTop: 8 }}>Final = 70% of the better mid + 30% of the other, rounded up. A mid not written counts as 0.</div>
+    </div>
+  );
+}
+
+export function UnderDevelopment({ what }) {
+  return (
+    <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24 }}>
+      <div>
+        <div style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Under development</div>
+        <div style={{ fontSize: 15, color: "var(--text-muted, #5b6673)" }}>AR26 {what} internal marks entry will be added later.</div>
+      </div>
+    </div>
+  );
+}
+
+
+=== END_FILE: .\src\marks\Ar26Sheets.jsx ===
+
+
 === START_FILE: .\src\marks\InternalMarksPage.jsx ===
 
 
@@ -39035,6 +39341,8 @@ import {
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL, THEORY_MAX_ASSIGNMENT, DRAWING_MAX_DAYDAY,
 } from "./marksCalc";
+import { isAR26, validateAr26 } from "./ar26";
+import { Ar26MidSheet, Ar26ResultSheet, UnderDevelopment } from "./Ar26Sheets";
 
 const BLUE = "#1a56a0";
 
@@ -39525,7 +39833,15 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
   const isDrawing = isDrawingSubject(subject);
   const marksCollection = kind === "original" ? "internalMarksOriginal" : "internalMarks";
 
-  const tabs = isLab
+  // AR26 has its own theory pattern; its Drawing and Lab are not built yet
+  const ar26 = isAR26(section);
+  const pending = ar26 && (isLab || isDrawing);
+
+  const tabs = pending
+    ? []
+    : ar26
+    ? ["MID-1", "MID-2", "Result"]
+    : isLab
     ? ["Lab Internal", "Result"]
     : isDrawing
     ? ["MID-1", "MID-2", "Day-to-day", "Result"]
@@ -39563,7 +39879,12 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
   // currently open) — Lock marks finalizes everything, so it needs to know
   // about problems on tabs the faculty isn't looking at right now.
   let invalidCount = 0;
-  if (!isLab) {
+  if (ar26 && !pending) {
+    students.forEach(st => {
+      if (validateAr26(data.mid1?.[st.roll]).hasError) invalidCount++;
+      if (validateAr26(data.mid2?.[st.roll]).hasError) invalidCount++;
+    });
+  } else if (!ar26 && !isLab) {
     students.forEach(st => {
       if (isDrawing) {
         if (validateDrawingMid(data.mid1?.[st.roll]).hasError) invalidCount++;
@@ -39651,7 +39972,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
         <button onClick={onBack} style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 13.5, cursor: "pointer" }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 16, fontWeight: 600 }}>{subject.name}</div>
-          <div style={{ fontSize: 13.5, opacity: .8 }}>{section.name} · {isLab ? "Lab" : isDrawing ? "Drawing" : "Theory"} · {isLab ? 40 : 30} marks</div>
+          <div style={{ fontSize: 13.5, opacity: .8 }}>{section.name}{section.regulation ? " · " + section.regulation : ""} · {isLab ? "Lab" : isDrawing ? "Drawing" : "Theory"}{pending ? "" : " · " + (isLab ? 40 : 30) + " marks"}</div>
         </div>
         <span style={{ fontSize: 12.5, fontWeight: 600, background: kind === "original" ? "#FAEEDA" : "rgba(255,255,255,0.18)", color: kind === "original" ? "#854F0B" : "#fff", borderRadius: 20, padding: "3px 10px" }}>
           {kind === "original" ? "Paper valuation" : "My taught section"}
@@ -39663,7 +39984,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
             ⚠ {invalidCount} invalid {invalidCount === 1 ? "entry" : "entries"}
           </span>
         )}
-        {!noValuationRights && !locked && (
+        {!noValuationRights && !locked && !pending && (
           <button onClick={handleLock} disabled={locking || invalidCount > 0}
             title={invalidCount > 0 ? "Fix all invalid entries before locking" : undefined}
             style={{ fontSize: 13.5, background: invalidCount > 0 ? "rgba(255,255,255,0.4)" : "#fff", color: BLUE, border: "none", borderRadius: 6, padding: "5px 12px", cursor: invalidCount > 0 ? "not-allowed" : "pointer", fontWeight: 600, opacity: invalidCount > 0 ? 0.7 : 1 }}>
@@ -39681,6 +40002,7 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
         ))}
       </div>
 
+      {pending ? <UnderDevelopment what={isLab ? "Lab" : "Drawing"} /> : (
       <div style={{ padding: 12 }}>
         {noValuationRights && tab !== "Result" && (
           <div style={{ fontSize: 13.5, fontWeight: 600, color: "#854F0B", background: "#FAEEDA", border: "1px solid #f0d9ae", borderRadius: 8, padding: "10px 14px", marginBottom: 10 }}>
@@ -39693,31 +40015,36 @@ function SubjectView({ section, subject, user, onBack, kind = "merit" }) {
           </div>
         )}
 
-        {isLab && tab === "Lab Internal" && (
+        {ar26 && tab === "MID-1" && <Ar26MidSheet title="MID-I" students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} onKeyDown={handleGridKeyDown} />}
+        {ar26 && tab === "MID-2" && <Ar26MidSheet title="MID-II" students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} onKeyDown={handleGridKeyDown} />}
+        {ar26 && tab === "Result" && <Ar26ResultSheet students={students} data={data} />}
+
+        {!ar26 && isLab && tab === "Lab Internal" && (
           <LabSheet students={students} labData={data.lab} onChange={handleLabChange} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "MID-1" && (
+        {!ar26 && !isLab && !isDrawing && tab === "MID-1" && (
           <TheoryMidSheet students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "MID-2" && (
+        {!ar26 && !isLab && !isDrawing && tab === "MID-2" && (
           <TheoryMidSheet students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} />
         )}
-        {!isLab && !isDrawing && tab === "Assignment" && (
+        {!ar26 && !isLab && !isDrawing && tab === "Assignment" && (
           <AssignmentSheet students={students} assignData={data.assignment} onChange={handleAssignChange} locked={readOnly} />
         )}
-        {isDrawing && tab === "MID-1" && (
+        {!ar26 && isDrawing && tab === "MID-1" && (
           <DrawingMidSheet students={students} midData={data.mid1} onChange={(r,f,v) => handleMidChange("mid1",r,f,v)} locked={readOnly} />
         )}
-        {isDrawing && tab === "MID-2" && (
+        {!ar26 && isDrawing && tab === "MID-2" && (
           <DrawingMidSheet students={students} midData={data.mid2} onChange={(r,f,v) => handleMidChange("mid2",r,f,v)} locked={readOnly} />
         )}
-        {isDrawing && tab === "Day-to-day" && (
+        {!ar26 && isDrawing && tab === "Day-to-day" && (
           <DayDaySheet students={students} ddData={data.dayday} onChange={handleDayDayChange} locked={readOnly} />
         )}
-        {tab === "Result" && (
+        {!ar26 && tab === "Result" && (
           <ResultSheet students={students} data={data} isLab={isLab} isDrawing={isDrawing} />
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -39888,6 +40215,7 @@ import {
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL,
 } from "./marksCalc";
+import { isAR26, AR26_PAIRS, ar26Best, ar26Descriptive, ar26Mid, ar26Final, ar26Entered } from "./ar26";
 
 const STATUS_STYLE = {
   "Locked":      { bg: "#E1F5EE", color: "#0F6E56", icon: "✅" },
@@ -40054,6 +40382,34 @@ function buildConsolidatedSheet(subjects, students, allData) {
   return ws;
 }
 
+// ── AR26 ──────────────────────────────────────────────────────────────────────
+const midHeads = n => ["M" + n + " MCQ (10)", "1(a)", "1(b)", "2(a)", "2(b)", "Best 1&2", "3(a)", "3(b)", "4(a)", "4(b)", "Best 3&4", "5", "6", "Best 5&6", "Total (20)", "MID-" + n + " (30)"];
+function midCells(m) {
+  if (!ar26Entered(m)) return midHeads(1).map(() => "");
+  const v = f => (m[f] === undefined || m[f] === null ? "" : m[f]);
+  const [p12, p34, p56] = AR26_PAIRS.map(p => ar26Best(m, p));
+  return [v("mcq"), v("q1a"), v("q1b"), v("q2a"), v("q2b"), p12, v("q3a"), v("q3b"), v("q4a"), v("q4b"), p34, v("q5"), v("q6"), p56, ar26Descriptive(m), ar26Mid(m)];
+}
+const ar26Result = (data, roll) => {
+  const a = data?.mid1?.[roll] || {}, b = data?.mid2?.[roll] || {};
+  return ar26Entered(a) || ar26Entered(b) ? ar26Final(ar26Mid(a), ar26Mid(b)) : "";
+};
+export function buildAr26Sheet(sub, students, data) {
+  if (isLabSubject(sub) || isDrawingSubject(sub)) return XLSX.utils.aoa_to_sheet([["AR26 " + sub.type + " internal marks: under development"]]);
+  const headers = ["Roll No", "Name", ...midHeads(1), ...midHeads(2), "Final Internal (30)"];
+  const rows = students.map(st => [st.roll, st.name || "", ...midCells(data?.mid1?.[st.roll] || {}), ...midCells(data?.mid2?.[st.roll] || {}), ar26Result(data, st.roll)]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length, 6) }));
+  return ws;
+}
+export function buildAr26Consolidated(subjects, students, allData) {
+  const headers = ["Roll No", "Name", ...subjects.map(s => s.name + (isLabSubject(s) || isDrawingSubject(s) ? " (under development)" : " (30)"))];
+  const rows = students.map(st => [st.roll, st.name || "", ...subjects.map(s => (isLabSubject(s) || isDrawingSubject(s) || !allData[s.id] ? "" : ar26Result(allData[s.id], st.roll)))]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length + 2, 12) }));
+  return ws;
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function MarksAdminTab({ section }) {
   const [marksData, setMarksData] = useState({});
@@ -40092,13 +40448,14 @@ export default function MarksAdminTab({ section }) {
         const data = marksData[sub.id] || {};
         const safeName = sub.name.replace(/[\\\/\?\*\[\]:]/g,"").slice(0,31);
         let ws;
-        if (isLabSubject(sub)) ws = buildLabSheet(sub, students, data);
+        if (isAR26(section)) ws = buildAr26Sheet(sub, students, data);
+        else if (isLabSubject(sub)) ws = buildLabSheet(sub, students, data);
         else if (isDrawingSubject(sub)) ws = buildDrawingSheet(sub, students, data);
         else ws = buildTheorySheet(sub, students, data);
         XLSX.utils.book_append_sheet(wb, ws, safeName);
       });
       // Consolidated sheet
-      const ws = buildConsolidatedSheet(subjects, students, marksData);
+      const ws = (isAR26(section) ? buildAr26Consolidated : buildConsolidatedSheet)(subjects, students, marksData);
       XLSX.utils.book_append_sheet(wb, ws, "Consolidated");
       const safeSec = section.name.replace(/[^a-zA-Z0-9 _-]/g,"");
       XLSX.writeFile(wb, safeSec + "_InternalMarks.xlsx");

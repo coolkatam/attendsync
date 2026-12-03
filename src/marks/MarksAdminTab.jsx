@@ -13,6 +13,7 @@ import {
   isLabSubject, isDrawingSubject,
   THEORY_MAX_TOTAL, LAB_MAX_TOTAL, DRAWING_MAX_TOTAL,
 } from "./marksCalc";
+import { isAR26, AR26_PAIRS, ar26Best, ar26Descriptive, ar26Mid, ar26Final, ar26Entered } from "./ar26";
 
 const STATUS_STYLE = {
   "Locked":      { bg: "#E1F5EE", color: "#0F6E56", icon: "✅" },
@@ -179,6 +180,34 @@ function buildConsolidatedSheet(subjects, students, allData) {
   return ws;
 }
 
+// ── AR26 ──────────────────────────────────────────────────────────────────────
+const midHeads = n => ["M" + n + " MCQ (10)", "1(a)", "1(b)", "2(a)", "2(b)", "Best 1&2", "3(a)", "3(b)", "4(a)", "4(b)", "Best 3&4", "5", "6", "Best 5&6", "Total (20)", "MID-" + n + " (30)"];
+function midCells(m) {
+  if (!ar26Entered(m)) return midHeads(1).map(() => "");
+  const v = f => (m[f] === undefined || m[f] === null ? "" : m[f]);
+  const [p12, p34, p56] = AR26_PAIRS.map(p => ar26Best(m, p));
+  return [v("mcq"), v("q1a"), v("q1b"), v("q2a"), v("q2b"), p12, v("q3a"), v("q3b"), v("q4a"), v("q4b"), p34, v("q5"), v("q6"), p56, ar26Descriptive(m), ar26Mid(m)];
+}
+const ar26Result = (data, roll) => {
+  const a = data?.mid1?.[roll] || {}, b = data?.mid2?.[roll] || {};
+  return ar26Entered(a) || ar26Entered(b) ? ar26Final(ar26Mid(a), ar26Mid(b)) : "";
+};
+export function buildAr26Sheet(sub, students, data) {
+  if (isLabSubject(sub) || isDrawingSubject(sub)) return XLSX.utils.aoa_to_sheet([["AR26 " + sub.type + " internal marks: under development"]]);
+  const headers = ["Roll No", "Name", ...midHeads(1), ...midHeads(2), "Final Internal (30)"];
+  const rows = students.map(st => [st.roll, st.name || "", ...midCells(data?.mid1?.[st.roll] || {}), ...midCells(data?.mid2?.[st.roll] || {}), ar26Result(data, st.roll)]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length, 6) }));
+  return ws;
+}
+export function buildAr26Consolidated(subjects, students, allData) {
+  const headers = ["Roll No", "Name", ...subjects.map(s => s.name + (isLabSubject(s) || isDrawingSubject(s) ? " (under development)" : " (30)"))];
+  const rows = students.map(st => [st.roll, st.name || "", ...subjects.map(s => (isLabSubject(s) || isDrawingSubject(s) || !allData[s.id] ? "" : ar26Result(allData[s.id], st.roll)))]);
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length + 2, 12) }));
+  return ws;
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function MarksAdminTab({ section }) {
   const [marksData, setMarksData] = useState({});
@@ -217,13 +246,14 @@ export default function MarksAdminTab({ section }) {
         const data = marksData[sub.id] || {};
         const safeName = sub.name.replace(/[\\\/\?\*\[\]:]/g,"").slice(0,31);
         let ws;
-        if (isLabSubject(sub)) ws = buildLabSheet(sub, students, data);
+        if (isAR26(section)) ws = buildAr26Sheet(sub, students, data);
+        else if (isLabSubject(sub)) ws = buildLabSheet(sub, students, data);
         else if (isDrawingSubject(sub)) ws = buildDrawingSheet(sub, students, data);
         else ws = buildTheorySheet(sub, students, data);
         XLSX.utils.book_append_sheet(wb, ws, safeName);
       });
       // Consolidated sheet
-      const ws = buildConsolidatedSheet(subjects, students, marksData);
+      const ws = (isAR26(section) ? buildAr26Consolidated : buildConsolidatedSheet)(subjects, students, marksData);
       XLSX.utils.book_append_sheet(wb, ws, "Consolidated");
       const safeSec = section.name.replace(/[^a-zA-Z0-9 _-]/g,"");
       XLSX.writeFile(wb, safeSec + "_InternalMarks.xlsx");
