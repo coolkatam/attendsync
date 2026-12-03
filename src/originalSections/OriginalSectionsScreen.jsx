@@ -7,6 +7,7 @@
 // papers for that section.
 
 import { contactOf } from "../utils";
+import RegulationSelect, { RegulationPicker } from "../components/Regulation";
 import React, { useState, useEffect, useRef } from "react";
 import { collection, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot } from "firebase/firestore";
 import { MASTER_ADMIN_PHONE } from "../utils";
@@ -92,7 +93,10 @@ export default function OriginalSectionsScreen({ user, onBack }) {
               </div>
               <span style={{ color: P.gray, fontSize: 20 }}>›</span>
             </div>
-            {isMaster && <div style={{ textAlign: "right", marginTop: 8 }}><Btn small variant="ghost" onClick={() => trashSection(sec)}>Move to Trash</Btn></div>}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 8 }}>
+              <RegulationSelect collectionName="originalSections" section={sec} />
+              {isMaster && <Btn small variant="ghost" onClick={() => trashSection(sec)}>Move to Trash</Btn>}
+            </div>
           </Card>
         ))}
         {isMaster && trashed.length > 0 && (
@@ -122,6 +126,7 @@ export default function OriginalSectionsScreen({ user, onBack }) {
 // ── New original section ────────────────────────────────────
 function NewOriginalSectionForm({ user, onBack }) {
   const [name, setName] = useState("");
+  const [regulation, setRegulation] = useState("");
   const [subText, setSubText] = useState("");
   const [students, setStudents] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -130,13 +135,14 @@ function NewOriginalSectionForm({ user, onBack }) {
 
   async function save() {
     if (!name.trim()) { setMsg({ ok: false, text: "Section name required" }); return; }
+    if (!regulation) { setMsg({ ok: false, text: "Choose the regulation" }); return; }
     setSaving(true);
     const id = "osec-" + Date.now();
     const subs = subText.split("\n").filter(Boolean).map((s, i) => ({
       id: "sub-" + Date.now() + i, name: s.trim(), type: "Theory", valuatorPhone: "",
     }));
     await setDoc(doc(db, "originalSections", id), {
-      name: name.trim(), students, subjects: subs, createdBy: user.phone,
+      name: name.trim(), regulation, students, subjects: subs, createdBy: user.phone,
     });
     setSaving(false);
     onBack();
@@ -148,6 +154,8 @@ function NewOriginalSectionForm({ user, onBack }) {
       <div style={{ padding: 16 }}>
         {msg && <div style={{ background: msg.ok ? P.greenL : P.redL, color: msg.ok ? P.green : P.red, fontSize: 13, padding: "10px 12px", borderRadius: 8, marginBottom: 12 }}>{msg.text}</div>}
         <Fld label="Section name" value={name} onChange={setName} placeholder="e.g. III-A" />
+        <div style={{ fontSize: 12, color: P.gray, fontWeight: 500, marginBottom: 4 }}>Regulation</div>
+        <div style={{ marginBottom: 14 }}><RegulationPicker value={regulation} onChange={setRegulation} /></div>
         <div style={{ fontSize: 12, color: P.gray, fontWeight: 500, marginBottom: 4 }}>Subjects (one per line)</div>
         <textarea value={subText} onChange={e => setSubText(e.target.value)} rows={4}
           placeholder={"Engineering Mechanics\nThermodynamics"}

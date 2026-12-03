@@ -33279,6 +33279,7 @@ import FacultyWorkload from "./timetable/FacultyWorkload";
 import TimetableEntry from "./timetableUpload/TimetableEntry";
 import RosterCheck from "./roster/RosterCheck";
 import FacultyImport from "./facultyImport/FacultyImport";
+import RegulationSelect from "./components/Regulation";
 import { approveUser as approveUserShared, resetPin as resetPinShared, restoreUser, removeUser } from "./userActions";
 import { IconAttendance, IconSections, IconMarks, IconMentor, IconSearch, IconUsers, IconTrash, IconUserCircle, IconIdCard, IconPhone, IconCalendar, IconWorkload, IconBuilding } from "./components/Icons";
 import { contactOf } from "./utils";
@@ -33680,6 +33681,7 @@ export default function AdminApp({ user, onLogout }) {
                 </div>
                 <span style={{ color: P.gray, fontSize: 22 }}>›</span>
               </div>
+              <div><RegulationSelect section={sec} /></div>
               {isMaster && sec.adminPhone !== user.phone && (
                 <div><Badge color="teal">admin: {sec.adminPhone}</Badge></div>
               )}
@@ -34465,7 +34467,7 @@ function SectionDetail({ secId, onBack }) {
 
   return (
     <div style={{ background: P.bg, minHeight: "100vh" }}>
-      <TopBar title={section.name} subtitle="Section detail" onBack={onBack} />
+      <TopBar title={section.name} subtitle={"Section detail" + (section.regulation ? " · " + section.regulation : " · regulation not set")} onBack={onBack} />
       <div style={{ background: "#fff", borderBottom: "1px solid " + P.border, display: "flex", overflowX: "auto" }}>
         {["overview","students","subjects","attendance","reports","studentData","internalMarks"].map(t => (
           <button key={t} onClick={() => { setTab(t); if (t === "reports" || t === "attendance") loadAtt(); }}
@@ -37229,6 +37231,50 @@ export const IconSync = (p) => <Base {...p}><polyline points="23 4 23 10 17 10"/
 
 
 === END_FILE: .\src\components\Icons.jsx ===
+
+
+=== START_FILE: .\src\components\Regulation.jsx ===
+
+// src/components/Regulation.jsx
+// The academic regulation a section follows. Chosen when the section is created and changeable on its card.
+
+import React, { useState } from "react";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "../firebase";
+import { P } from "./UI";
+
+export const REGULATIONS = ["AR23", "AR26"];
+
+const base = { border: "1.5px solid " + P.border, borderRadius: 8, padding: "5px 8px", fontSize: 13, fontWeight: 700, fontFamily: "inherit", background: "#fff", cursor: "pointer" };
+
+export function RegulationPicker({ value, onChange, style, label = "Regulation" }) {
+  return (
+    <select aria-label={label} value={value || ""} onChange={e => onChange(e.target.value)}
+      style={{ ...base, color: value ? P.navy : P.amber, borderColor: value ? P.border : P.amber, ...style }}>
+      <option value="">Regulation not set</option>
+      {REGULATIONS.map(r => <option key={r} value={r}>{r}</option>)}
+    </select>
+  );
+}
+
+// shows the section's regulation and saves a change straight away
+export default function RegulationSelect({ collectionName = "sections", section }) {
+  const [failed, setFailed] = useState("");
+  async function change(regulation) {
+    setFailed("");
+    try { await updateDoc(doc(db, collectionName, section.id), { regulation }); }
+    catch (e) { setFailed("Could not save"); }
+  }
+  return (
+    <span onClick={e => e.stopPropagation()} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <RegulationPicker value={section.regulation} onChange={change} label={"Regulation of " + section.name} />
+      {failed && <span style={{ fontSize: 12, color: P.red }}>{failed}</span>}
+    </span>
+  );
+}
+
+
+=== END_FILE: .\src\components\Regulation.jsx ===
 
 
 === START_FILE: .\src\components\UI.js ===
@@ -40967,6 +41013,7 @@ export default function MentorPage({ user }) {
 // papers for that section.
 
 import { contactOf } from "../utils";
+import RegulationSelect, { RegulationPicker } from "../components/Regulation";
 import React, { useState, useEffect, useRef } from "react";
 import { collection, doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, onSnapshot } from "firebase/firestore";
 import { MASTER_ADMIN_PHONE } from "../utils";
@@ -41052,7 +41099,10 @@ export default function OriginalSectionsScreen({ user, onBack }) {
               </div>
               <span style={{ color: P.gray, fontSize: 20 }}>›</span>
             </div>
-            {isMaster && <div style={{ textAlign: "right", marginTop: 8 }}><Btn small variant="ghost" onClick={() => trashSection(sec)}>Move to Trash</Btn></div>}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 8 }}>
+              <RegulationSelect collectionName="originalSections" section={sec} />
+              {isMaster && <Btn small variant="ghost" onClick={() => trashSection(sec)}>Move to Trash</Btn>}
+            </div>
           </Card>
         ))}
         {isMaster && trashed.length > 0 && (
@@ -41082,6 +41132,7 @@ export default function OriginalSectionsScreen({ user, onBack }) {
 // ── New original section ────────────────────────────────────
 function NewOriginalSectionForm({ user, onBack }) {
   const [name, setName] = useState("");
+  const [regulation, setRegulation] = useState("");
   const [subText, setSubText] = useState("");
   const [students, setStudents] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -41090,13 +41141,14 @@ function NewOriginalSectionForm({ user, onBack }) {
 
   async function save() {
     if (!name.trim()) { setMsg({ ok: false, text: "Section name required" }); return; }
+    if (!regulation) { setMsg({ ok: false, text: "Choose the regulation" }); return; }
     setSaving(true);
     const id = "osec-" + Date.now();
     const subs = subText.split("\n").filter(Boolean).map((s, i) => ({
       id: "sub-" + Date.now() + i, name: s.trim(), type: "Theory", valuatorPhone: "",
     }));
     await setDoc(doc(db, "originalSections", id), {
-      name: name.trim(), students, subjects: subs, createdBy: user.phone,
+      name: name.trim(), regulation, students, subjects: subs, createdBy: user.phone,
     });
     setSaving(false);
     onBack();
@@ -41108,6 +41160,8 @@ function NewOriginalSectionForm({ user, onBack }) {
       <div style={{ padding: 16 }}>
         {msg && <div style={{ background: msg.ok ? P.greenL : P.redL, color: msg.ok ? P.green : P.red, fontSize: 13, padding: "10px 12px", borderRadius: 8, marginBottom: 12 }}>{msg.text}</div>}
         <Fld label="Section name" value={name} onChange={setName} placeholder="e.g. III-A" />
+        <div style={{ fontSize: 12, color: P.gray, fontWeight: 500, marginBottom: 4 }}>Regulation</div>
+        <div style={{ marginBottom: 14 }}><RegulationPicker value={regulation} onChange={setRegulation} /></div>
         <div style={{ fontSize: 12, color: P.gray, fontWeight: 500, marginBottom: 4 }}>Subjects (one per line)</div>
         <textarea value={subText} onChange={e => setSubText(e.target.value)} rows={4}
           placeholder={"Engineering Mechanics\nThermodynamics"}
@@ -43496,6 +43550,7 @@ import { db } from "../firebase";
 import { P, Btn, Card, Sel, Fld, TopBar } from "../components/UI";
 import { MASTER_ADMIN_PHONE } from "../utils";
 import FacultyListEditor, { cleanList } from "./FacultyListEditor";
+import RegulationSelect, { REGULATIONS } from "../components/Regulation";
 import { facultyListOf, sameList, withFaculty, suggestShort, guessType, shortOf, SUBJECT_TYPES } from "./subjectUtils";
 
 const newId = () => "sub-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
@@ -43527,10 +43582,10 @@ export default function SectionsSetupWizard({ user, onBack }) {
     return unsub;
   }, []);
 
-  async function createSection(name) {
+  async function createSection(name, regulation) {
     const id = "sec-" + Date.now();
     await setDoc(doc(db, "sections", id), {
-      name, adminPhone: user.phone, students: [], subjects: [], periodsPerDay: 7,
+      name, regulation, adminPhone: user.phone, students: [], subjects: [], periodsPerDay: 7,
     });
   }
 
@@ -43625,11 +43680,15 @@ function StepSections({ sections, onCreate, onNext }) {
   const [letter, setLetter] = useState("A");
   const [label, setLabel] = useState("");
   const [saving, setSaving] = useState(false);
+  const [regulation, setRegulation] = useState("");
+  const [err, setErr] = useState("");
   const name = year + "-" + (label.trim() || letter);
 
   async function save() {
+    if (!regulation) { setErr("Choose the regulation first."); return; }
+    setErr("");
     setSaving(true);
-    await onCreate(name);
+    await onCreate(name, regulation);
     setLabel("");
     setSaving(false);
   }
@@ -43641,7 +43700,8 @@ function StepSections({ sections, onCreate, onNext }) {
         <div style={{ fontSize: 12.5, color: P.gray, marginBottom: 16, lineHeight: 1.6 }}>
           Pick the year and a section letter — or leave the letter as default and type your own label (like AL, SL) if that's what this section is actually called.
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "110px 110px 1fr", gap: 12, alignItems: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "140px 110px 110px 1fr", gap: 12, alignItems: "start" }}>
+          <Sel label="Regulation" value={regulation} onChange={v => { setRegulation(v); setErr(""); }} options={[{ value: "", label: "Choose…" }].concat(REGULATIONS.map(x => ({ value: x, label: x })))} />
           <Sel label="Year" value={year} onChange={setYear} options={YEARS.map(y => ({ value: y, label: y }))} />
           <Sel label="Section" value={letter} onChange={setLetter} options={LETTERS.map(l => ({ value: l, label: l }))} />
           <Fld label="Or custom label (optional) — e.g. AL, SL" value={label} onChange={setLabel} placeholder="Leave blank to use the section letter" />
@@ -43650,6 +43710,7 @@ function StepSections({ sections, onCreate, onNext }) {
           <span style={{ fontSize: 11.5, fontWeight: 600, color: P.gray, textTransform: "uppercase" }}>Section name</span>
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 15, color: P.blue }}>{name}</span>
         </div>
+        {err && <div style={{ color: P.red, fontSize: 13, marginBottom: 10 }}>{err}</div>}
         <Btn onClick={save} disabled={saving}>{saving ? "Saving…" : "+ Save section"}</Btn>
       </Card>
 
@@ -43663,7 +43724,7 @@ function StepSections({ sections, onCreate, onNext }) {
         ) : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {sections.map(s => (
-              <span key={s.id} style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 13, background: P.bg, border: "1px solid " + P.border, borderRadius: 20, padding: "6px 14px" }}>{s.name}</span>
+              <span key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 13, background: P.bg, border: "1px solid " + P.border, borderRadius: 20, padding: "4px 8px 4px 14px" }}>{s.name}<RegulationSelect section={s} /></span>
             ))}
           </div>
         )}

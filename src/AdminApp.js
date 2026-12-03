@@ -28,6 +28,7 @@ import FacultyWorkload from "./timetable/FacultyWorkload";
 import TimetableEntry from "./timetableUpload/TimetableEntry";
 import RosterCheck from "./roster/RosterCheck";
 import FacultyImport from "./facultyImport/FacultyImport";
+import RegulationSelect from "./components/Regulation";
 import { approveUser as approveUserShared, resetPin as resetPinShared, restoreUser, removeUser } from "./userActions";
 import { IconAttendance, IconSections, IconMarks, IconMentor, IconSearch, IconUsers, IconTrash, IconUserCircle, IconIdCard, IconPhone, IconCalendar, IconWorkload, IconBuilding } from "./components/Icons";
 import { contactOf } from "./utils";
@@ -429,6 +430,7 @@ export default function AdminApp({ user, onLogout }) {
                 </div>
                 <span style={{ color: P.gray, fontSize: 22 }}>›</span>
               </div>
+              <div><RegulationSelect section={sec} /></div>
               {isMaster && sec.adminPhone !== user.phone && (
                 <div><Badge color="teal">admin: {sec.adminPhone}</Badge></div>
               )}
@@ -1214,7 +1216,7 @@ function SectionDetail({ secId, onBack }) {
 
   return (
     <div style={{ background: P.bg, minHeight: "100vh" }}>
-      <TopBar title={section.name} subtitle="Section detail" onBack={onBack} />
+      <TopBar title={section.name} subtitle={"Section detail" + (section.regulation ? " · " + section.regulation : " · regulation not set")} onBack={onBack} />
       <div style={{ background: "#fff", borderBottom: "1px solid " + P.border, display: "flex", overflowX: "auto" }}>
         {["overview","students","subjects","attendance","reports","studentData","internalMarks"].map(t => (
           <button key={t} onClick={() => { setTab(t); if (t === "reports" || t === "attendance") loadAtt(); }}

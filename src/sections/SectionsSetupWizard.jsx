@@ -15,6 +15,7 @@ import { db } from "../firebase";
 import { P, Btn, Card, Sel, Fld, TopBar } from "../components/UI";
 import { MASTER_ADMIN_PHONE } from "../utils";
 import FacultyListEditor, { cleanList } from "./FacultyListEditor";
+import RegulationSelect, { REGULATIONS } from "../components/Regulation";
 import { facultyListOf, sameList, withFaculty, suggestShort, guessType, shortOf, SUBJECT_TYPES } from "./subjectUtils";
 
 const newId = () => "sub-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
@@ -46,10 +47,10 @@ export default function SectionsSetupWizard({ user, onBack }) {
     return unsub;
   }, []);
 
-  async function createSection(name) {
+  async function createSection(name, regulation) {
     const id = "sec-" + Date.now();
     await setDoc(doc(db, "sections", id), {
-      name, adminPhone: user.phone, students: [], subjects: [], periodsPerDay: 7,
+      name, regulation, adminPhone: user.phone, students: [], subjects: [], periodsPerDay: 7,
     });
   }
 
@@ -144,11 +145,15 @@ function StepSections({ sections, onCreate, onNext }) {
   const [letter, setLetter] = useState("A");
   const [label, setLabel] = useState("");
   const [saving, setSaving] = useState(false);
+  const [regulation, setRegulation] = useState("");
+  const [err, setErr] = useState("");
   const name = year + "-" + (label.trim() || letter);
 
   async function save() {
+    if (!regulation) { setErr("Choose the regulation first."); return; }
+    setErr("");
     setSaving(true);
-    await onCreate(name);
+    await onCreate(name, regulation);
     setLabel("");
     setSaving(false);
   }
@@ -160,7 +165,8 @@ function StepSections({ sections, onCreate, onNext }) {
         <div style={{ fontSize: 12.5, color: P.gray, marginBottom: 16, lineHeight: 1.6 }}>
           Pick the year and a section letter — or leave the letter as default and type your own label (like AL, SL) if that's what this section is actually called.
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "110px 110px 1fr", gap: 12, alignItems: "start" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "140px 110px 110px 1fr", gap: 12, alignItems: "start" }}>
+          <Sel label="Regulation" value={regulation} onChange={v => { setRegulation(v); setErr(""); }} options={[{ value: "", label: "Choose…" }].concat(REGULATIONS.map(x => ({ value: x, label: x })))} />
           <Sel label="Year" value={year} onChange={setYear} options={YEARS.map(y => ({ value: y, label: y }))} />
           <Sel label="Section" value={letter} onChange={setLetter} options={LETTERS.map(l => ({ value: l, label: l }))} />
           <Fld label="Or custom label (optional) — e.g. AL, SL" value={label} onChange={setLabel} placeholder="Leave blank to use the section letter" />
@@ -169,6 +175,7 @@ function StepSections({ sections, onCreate, onNext }) {
           <span style={{ fontSize: 11.5, fontWeight: 600, color: P.gray, textTransform: "uppercase" }}>Section name</span>
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 15, color: P.blue }}>{name}</span>
         </div>
+        {err && <div style={{ color: P.red, fontSize: 13, marginBottom: 10 }}>{err}</div>}
         <Btn onClick={save} disabled={saving}>{saving ? "Saving…" : "+ Save section"}</Btn>
       </Card>
 
@@ -182,7 +189,7 @@ function StepSections({ sections, onCreate, onNext }) {
         ) : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {sections.map(s => (
-              <span key={s.id} style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 13, background: P.bg, border: "1px solid " + P.border, borderRadius: 20, padding: "6px 14px" }}>{s.name}</span>
+              <span key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "'IBM Plex Mono', monospace", fontWeight: 700, fontSize: 13, background: P.bg, border: "1px solid " + P.border, borderRadius: 20, padding: "4px 8px 4px 14px" }}>{s.name}<RegulationSelect section={s} /></span>
             ))}
           </div>
         )}
