@@ -3,7 +3,7 @@
 // only from that link. Shown only for people who sign in with Employee ID and password.
 
 import React, { useState } from "react";
-import { sendPasswordResetEmail } from "firebase/auth";
+import { sendPasswordLink } from "../login/sendLink";
 import { auth } from "../firebase";
 
 export default function ChangePassword({ user }) {
@@ -12,7 +12,7 @@ export default function ChangePassword({ user }) {
   async function go() {
     if (state === "sending") return;
     setState("sending");
-    try { await sendPasswordResetEmail(auth, user.email, { url: window.location.origin + "/" }); setState("sent"); }
+    try { await sendPasswordLink(auth, user.email, window.location.origin + "/"); setState("sent"); }
     catch (e) { setState("failed"); }
     setTimeout(() => setState("idle"), 9000);
   }

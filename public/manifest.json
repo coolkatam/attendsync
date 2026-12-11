@@ -1,8 +1,8 @@
 
 {
-  "short_name": "Mech EMS",
-  "name": "Mech EMS – Education Management System",
-  "description": "Engineered for Education — attendance, marks, records and mentoring for the Mechanical Engineering department",
+  "short_name": "CampusDesk",
+  "name": "CampusDesk – Academic Administration",
+  "description": "Attendance, marks, timetables, records and mentoring for colleges",
   "icons": [
     {
       "src": "favicon.ico",

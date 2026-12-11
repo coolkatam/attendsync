@@ -592,7 +592,7 @@ function BioForm({ bio, onSave, readOnly }) {
         </div>
         <div>
           <div style={lbl}>Department</div>
-          <input value={d.department} onChange={e => setD({ ...d, department: e.target.value })} placeholder="Mechanical Engineering" style={inputStyle} />
+          <input value={d.department} onChange={e => setD({ ...d, department: e.target.value })} placeholder="Your department" style={inputStyle} />
         </div>
       </div>
       <div style={row3}>

@@ -86,34 +86,78 @@ Write-Host "Output: $outputFile" -ForegroundColor Cyan
   "storage": {
     "rules": "storage.rules"
   },
-  "hosting": {
-    "public": "build",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-        ]
-      },
-      {
-        "source": "/static/**",
-        "headers": [
-          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
-        ]
-      }
-    ]
-  },
+  "hosting": [
+    {
+      "public": "build",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/static/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        }
+      ],
+      "site": "campusdesk"
+    },
+    {
+      "public": "build",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        },
+        {
+          "source": "/static/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        }
+      ],
+      "site": "attendsync-66e55"
+    }
+  ],
   "functions": [
     {
       "source": "functions",
@@ -18916,7 +18960,11 @@ service firebase.storage {
       "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_orig.js\")",
       "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_orig2.js\")",
       "Bash(sed -n '/export function validateTheoryMid/,/^}/p;/export function isLabSubject/,/^}/p;/export function isDrawingSubject/,/^}/p' src/marks/marksCalc.js)",
-      "Bash(node -e 'let bad=[];for\\(let hi=0;hi<=25;hi++\\){for\\(let lo=0;lo<=hi;lo++\\){const a=Math.ceil\\(hi*0.8+lo*0.2\\), b=Math.ceil\\(Math.round\\(\\(hi*0.8+lo*0.2\\)*1e6\\)/1e6\\); if\\(a!==b\\) bad.push\\(hi+\"/\"+lo+\" gives \"+a+\" should be \"+b\\)}} console.log\\(\"AR23 whole-number cases wrong:\",bad.length, bad.slice\\(0,6\\)\\)')"
+      "Bash(node -e 'let bad=[];for\\(let hi=0;hi<=25;hi++\\){for\\(let lo=0;lo<=hi;lo++\\){const a=Math.ceil\\(hi*0.8+lo*0.2\\), b=Math.ceil\\(Math.round\\(\\(hi*0.8+lo*0.2\\)*1e6\\)/1e6\\); if\\(a!==b\\) bad.push\\(hi+\"/\"+lo+\" gives \"+a+\" should be \"+b\\)}} console.log\\(\"AR23 whole-number cases wrong:\",bad.length, bad.slice\\(0,6\\)\\)')",
+      "Bash(node \"C:/Users/aruni/AppData/Local/Temp/claude/e86fee27736f60df/2ec7c05b-9c97-4a02-8313-5f7ec08f34dd/scratchpad/patch_unredirect.js\")",
+      "Bash(node --check functions/employeeAuth.js)",
+      "Bash(curl -s -m 30 -o /dev/null -w \"old address: %{http_code} redirect=[%{redirect_url}]\\\\n\" https://attendsync-66e55.web.app/)",
+      "Bash(curl -s -m 30 https://attendsync-66e55.web.app/)"
     ]
   }
 }
@@ -18944,6 +18992,9 @@ node_modules/
 const COLLEGE_DOMAIN = "raghuenggcollege.in";
 const MASTER_UID = "9502808301";
 const WEB_API_KEY = "AIzaSyC8UB5pQlgE74uX2UDMaGn408nbLDGCx4o";      // the public web key of this project (also in the app)
+// ALLOWED is the address Google's web key accepts (sent with the password check). SITE is where the password page's
+// "Continue" button returns to. Move SITE and ALLOWED to campusdesk.web.app once the key allows that address.
+const ALLOWED = "https://attendsync-66e55.web.app/";
 const SITE = "https://attendsync-66e55.web.app/";
 
 function normEmail(e) { return String(e || "").normalize("NFKC").trim().toLowerCase(); }
@@ -19036,7 +19087,7 @@ module.exports = function build({ admin, onCall, HttpsError }) {
     if (u.status === "removed") throw new HttpsError("permission-denied", "This account has been removed. Please contact the HoD.");
     if (u.status !== "approved") throw new HttpsError("permission-denied", "This account is not active. Please contact the HoD.");
     const res = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + WEB_API_KEY, {
-      method: "POST", headers: { "Content-Type": "application/json", Referer: SITE },
+      method: "POST", headers: { "Content-Type": "application/json", Referer: ALLOWED },
       body: JSON.stringify({ email: normEmail(u.email), password, returnSecureToken: false }),
     });
     const body = await res.json().catch(() => ({}));
@@ -29142,8 +29193,8 @@ bÝ¶`r.7“a°,þÐÛÎä§ÝÇž»ÿ°j$7³L+ä(ýF¯oÕã	ty@­Ð
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Mech EMS" />
-    <meta name="application-name" content="Mech EMS" />
+    <meta name="apple-mobile-web-app-title" content="CampusDesk" />
+    <meta name="application-name" content="CampusDesk" />
     <meta name="msapplication-TileColor" content="#16324f" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29151,13 +29202,13 @@ bÝ¶`r.7“a°,þÐÛÎä§ÝÇž»ÿ°j$7³L+ä(ýF¯oÕã	ty@­Ð
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
 
     <!-- Description for search/sharing -->
-    <meta name="description" content="Mech EMS â€“ Education Management System for the Department of Mechanical Engineering" />
+    <meta name="description" content="CampusDesk â€“ academic administration for colleges: attendance, marks, timetables, records and mentoring" />
 
     <!-- Open Graph (for WhatsApp link preview) -->
-    <meta property="og:title" content="Mech EMS" />
-    <meta property="og:description" content="Engineered for Education â€” attendance, marks, records &amp; mentoring" />
+    <meta property="og:title" content="CampusDesk" />
+    <meta property="og:description" content="Attendance, marks, timetables, records and mentoring in one place" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://attendsync-66e55.web.app" />
+    <meta property="og:url" content="https://campusdesk.web.app" />
 
     <!-- Apple touch icons -->
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
@@ -29167,7 +29218,7 @@ bÝ¶`r.7“a°,þÐÛÎä§ÝÇž»ÿ°j$7³L+ä(ýF¯oÕã	ty@­Ð
     <!-- PWA Manifest -->
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
-    <title>Mech EMS</title>
+    <title>CampusDesk</title>
 
     <style>
       /* Splash screen style while app loads */
@@ -29224,8 +29275,8 @@ bÝ¶`r.7“a°,þÐÛÎä§ÝÇž»ÿ°j$7³L+ä(ýF¯oÕã	ty@­Ð
       <div class="icon">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </div>
-      <div class="title">Mech EMS</div>
-      <div class="sub">Section Attendance Platform</div>
+      <div class="title">CampusDesk</div>
+      <div class="sub">Academic Administration Platform</div>
       <div class="dot-loader">
         <div class="dot"></div>
         <div class="dot"></div>
@@ -30659,9 +30710,9 @@ I`® &€
 
 
 {
-  "short_name": "Mech EMS",
-  "name": "Mech EMS â€“ Education Management System",
-  "description": "Engineered for Education â€” attendance, marks, records and mentoring for the Mechanical Engineering department",
+  "short_name": "CampusDesk",
+  "name": "CampusDesk â€“ Academic Administration",
+  "description": "Attendance, marks, timetables, records and mentoring for colleges",
   "icons": [
     {
       "src": "favicon.ico",
@@ -33184,7 +33235,7 @@ Disallow:
 // public/service-worker.js
 // Caches app shell for faster loading on repeat visits
 
-const CACHE_NAME = "attendsync-v1";
+const CACHE_NAME = "campusdesk-v1";
 const urlsToCache = [
   "/",
   "/index.html",
@@ -34187,7 +34238,7 @@ export function UsersScreen({ allUsers, currentUser, isMaster, onApprove, onReje
 
   function downloadRosterTemplate() {
     const headers = ["Employee ID", "Full Name", "Designation", "Department"];
-    const sample = ["EMP1042", "K Arun Kumar", "Assistant Professor", "Mechanical Engineering"];
+    const sample = ["EMP1042", "Faculty Name", "Assistant Professor", "Department Name"];
     const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
     ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length, 16) }));
     const wb = XLSX.utils.book_new();
@@ -34573,7 +34624,7 @@ function TabOverview({ section, att }) {
       <Card>
         <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>App link for faculty</div>
         <div style={{ fontSize: 12, color: P.gray, wordBreak: "break-all", background: P.bg, borderRadius: 6, padding: "8px 10px" }}>
-          https://attendsync-66e55.web.app
+          https://campusdesk.web.app
         </div>
         <div style={{ fontSize: 11, color: P.gray, marginTop: 4 }}>Faculty open this â†’ register â†’ you approve them under ðŸ‘¥ Users</div>
       </Card>
@@ -36902,7 +36953,7 @@ export function contactOf(u) { return (u && (u.email || (u.phone && /^\d+$/.test
 // only from that link. Shown only for people who sign in with Employee ID and password.
 
 import React, { useState } from "react";
-import { sendPasswordResetEmail } from "firebase/auth";
+import { sendPasswordLink } from "../login/sendLink";
 import { auth } from "../firebase";
 
 export default function ChangePassword({ user }) {
@@ -36911,7 +36962,7 @@ export default function ChangePassword({ user }) {
   async function go() {
     if (state === "sending") return;
     setState("sending");
-    try { await sendPasswordResetEmail(auth, user.email, { url: window.location.origin + "/" }); setState("sent"); }
+    try { await sendPasswordLink(auth, user.email, window.location.origin + "/"); setState("sent"); }
     catch (e) { setState("failed"); }
     setTimeout(() => setState("idle"), 9000);
   }
@@ -38661,7 +38712,7 @@ export default function DetailsPage({ user, onDone, onLogout }) {
   return (
     <div style={{ minHeight: "100vh", background: P.bg, display: "flex", justifyContent: "center", padding: "32px 16px 60px" }}>
       <div style={{ width: "100%", maxWidth: 520 }}>
-        <div style={{ fontSize: 22, fontWeight: 800, color: P.navy, marginBottom: 4 }}>Welcome to Mech EMS</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: P.navy, marginBottom: 4 }}>Welcome to CampusDesk</div>
         <div style={{ fontSize: 14, color: P.gray, lineHeight: 1.6, marginBottom: 20 }}>Your password is set. Please fill in your details once. You can open the portal after this.</div>
         <div style={{ background: "#fff", border: "1px solid " + P.border, borderRadius: 14, padding: "22px 22px 12px" }}>
           <label style={lbl}>Employee ID</label>
@@ -38704,7 +38755,8 @@ export default function DetailsPage({ user, onDone, onLogout }) {
 
 import React, { useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { sendPasswordResetEmail, signInWithCustomToken } from "firebase/auth";
+import { signInWithCustomToken } from "firebase/auth";
+import { sendPasswordLink } from "./sendLink";
 import { auth, functions } from "../firebase";
 import { COLLEGE_DOMAIN, normEmpId, normEmail, isCollegeEmail } from "../utils";
 
@@ -38756,8 +38808,8 @@ export default function LandingLogin({ onLogin }) {
     setBusy(true);
     try {
       const res = await httpsCallable(functions, "passwordLinkCheck")({ employeeId: id, email: mail, purpose });
-      await sendPasswordResetEmail(auth, mail, { url: res.data.continueUrl });
-      setOk("Password link is sent to your official college email. Please check Spam if you do not see it in the Inbox, and " + (purpose === "forgot" ? "set a new password" : "create a password") + ". The mail is titled \"Reset your password for attendsync-66e55\": that is the right one. After that, come back here and choose Existing user to sign in.");
+      await sendPasswordLink(auth, mail, res.data.continueUrl);
+      setOk("Password link is sent to your official college email. Please check Spam if you do not see it in the Inbox, and " + (purpose === "forgot" ? "set a new password" : "create a password") + ". The mail's subject begins \"Reset your password\": that is the right one. After that, come back here and choose Existing user to sign in.");
     } catch (e) {
       setErr(e.code === "auth/too-many-requests" ? "Too many mails were requested just now. Please try again in a little while." : e.code === "auth/operation-not-allowed" ? "Email sign-in has not been switched on yet. Please tell the administrator." : say(e));
     }
@@ -38840,7 +38892,7 @@ export default function LandingLogin({ onLogin }) {
       <div className="ll-card">
         {mode === "main" ? (
           <>
-            <p style={{ fontSize: 11.5, letterSpacing: ".14em", textTransform: "uppercase", color: C.gray, fontWeight: 700, margin: "0 0 10px" }}>Mech EMS Â· Sign in</p>
+            <p style={{ fontSize: 11.5, letterSpacing: ".14em", textTransform: "uppercase", color: C.gray, fontWeight: 700, margin: "0 0 10px" }}>CampusDesk Â· Sign in</p>
             <div role="tablist" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", background: "#e9eef5", borderRadius: 12, padding: 4, marginBottom: 16 }}>
               {[["new", "New user"], ["old", "Existing user"]].map(([k, t]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)}
@@ -39015,6 +39067,26 @@ test("the Master Admin link opens the mobile number and PIN sign-in", () => {
 
 
 === END_FILE: .\src\login\LandingLogin.test.js ===
+
+
+=== START_FILE: .\src\login\sendLink.js ===
+
+// src/login/sendLink.js
+// Emails the set / reset password link. Google adds a "Continue" button back to the site only for web addresses on
+// its allowed list; if this address is not on it yet, the link is still sent, just without that button.
+import { sendPasswordResetEmail } from "firebase/auth";
+
+export async function sendPasswordLink(auth, email, url) {
+  try {
+    await sendPasswordResetEmail(auth, email, { url });
+  } catch (e) {
+    if (e && (e.code === "auth/unauthorized-continue-uri" || e.code === "auth/invalid-continue-uri")) { await sendPasswordResetEmail(auth, email); return; }
+    throw e;
+  }
+}
+
+
+=== END_FILE: .\src\login\sendLink.js ===
 
 
 === START_FILE: .\src\marks\ar26.js ===
@@ -42785,7 +42857,7 @@ function BioForm({ bio, onSave, readOnly }) {
         </div>
         <div>
           <div style={lbl}>Department</div>
-          <input value={d.department} onChange={e => setD({ ...d, department: e.target.value })} placeholder="Mechanical Engineering" style={inputStyle} />
+          <input value={d.department} onChange={e => setD({ ...d, department: e.target.value })} placeholder="Your department" style={inputStyle} />
         </div>
       </div>
       <div style={row3}>

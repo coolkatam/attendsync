@@ -1,7 +1,7 @@
 // public/service-worker.js
 // Caches app shell for faster loading on repeat visits
 
-const CACHE_NAME = "attendsync-v1";
+const CACHE_NAME = "campusdesk-v1";
 const urlsToCache = [
   "/",
   "/index.html",

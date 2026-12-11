@@ -7,7 +7,8 @@
 
 import React, { useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { sendPasswordResetEmail, signInWithCustomToken } from "firebase/auth";
+import { signInWithCustomToken } from "firebase/auth";
+import { sendPasswordLink } from "./sendLink";
 import { auth, functions } from "../firebase";
 import { COLLEGE_DOMAIN, normEmpId, normEmail, isCollegeEmail } from "../utils";
 
@@ -59,8 +60,8 @@ export default function LandingLogin({ onLogin }) {
     setBusy(true);
     try {
       const res = await httpsCallable(functions, "passwordLinkCheck")({ employeeId: id, email: mail, purpose });
-      await sendPasswordResetEmail(auth, mail, { url: res.data.continueUrl });
-      setOk("Password link is sent to your official college email. Please check Spam if you do not see it in the Inbox, and " + (purpose === "forgot" ? "set a new password" : "create a password") + ". The mail is titled \"Reset your password for attendsync-66e55\": that is the right one. After that, come back here and choose Existing user to sign in.");
+      await sendPasswordLink(auth, mail, res.data.continueUrl);
+      setOk("Password link is sent to your official college email. Please check Spam if you do not see it in the Inbox, and " + (purpose === "forgot" ? "set a new password" : "create a password") + ". The mail's subject begins \"Reset your password\": that is the right one. After that, come back here and choose Existing user to sign in.");
     } catch (e) {
       setErr(e.code === "auth/too-many-requests" ? "Too many mails were requested just now. Please try again in a little while." : e.code === "auth/operation-not-allowed" ? "Email sign-in has not been switched on yet. Please tell the administrator." : say(e));
     }
@@ -143,7 +144,7 @@ export default function LandingLogin({ onLogin }) {
       <div className="ll-card">
         {mode === "main" ? (
           <>
-            <p style={{ fontSize: 11.5, letterSpacing: ".14em", textTransform: "uppercase", color: C.gray, fontWeight: 700, margin: "0 0 10px" }}>Mech EMS · Sign in</p>
+            <p style={{ fontSize: 11.5, letterSpacing: ".14em", textTransform: "uppercase", color: C.gray, fontWeight: 700, margin: "0 0 10px" }}>CampusDesk · Sign in</p>
             <div role="tablist" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", background: "#e9eef5", borderRadius: 12, padding: 4, marginBottom: 16 }}>
               {[["new", "New user"], ["old", "Existing user"]].map(([k, t]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)}

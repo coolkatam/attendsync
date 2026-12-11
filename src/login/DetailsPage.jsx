@@ -34,7 +34,7 @@ export default function DetailsPage({ user, onDone, onLogout }) {
   return (
     <div style={{ minHeight: "100vh", background: P.bg, display: "flex", justifyContent: "center", padding: "32px 16px 60px" }}>
       <div style={{ width: "100%", maxWidth: 520 }}>
-        <div style={{ fontSize: 22, fontWeight: 800, color: P.navy, marginBottom: 4 }}>Welcome to Mech EMS</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: P.navy, marginBottom: 4 }}>Welcome to CampusDesk</div>
         <div style={{ fontSize: 14, color: P.gray, lineHeight: 1.6, marginBottom: 20 }}>Your password is set. Please fill in your details once. You can open the portal after this.</div>
         <div style={{ background: "#fff", border: "1px solid " + P.border, borderRadius: 14, padding: "22px 22px 12px" }}>
           <label style={lbl}>Employee ID</label>

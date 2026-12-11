@@ -934,7 +934,7 @@ export function UsersScreen({ allUsers, currentUser, isMaster, onApprove, onReje
 
   function downloadRosterTemplate() {
     const headers = ["Employee ID", "Full Name", "Designation", "Department"];
-    const sample = ["EMP1042", "K Arun Kumar", "Assistant Professor", "Mechanical Engineering"];
+    const sample = ["EMP1042", "Faculty Name", "Assistant Professor", "Department Name"];
     const ws = XLSX.utils.aoa_to_sheet([headers, sample]);
     ws["!cols"] = headers.map(h => ({ wch: Math.max(h.length, 16) }));
     const wb = XLSX.utils.book_new();
@@ -1320,7 +1320,7 @@ function TabOverview({ section, att }) {
       <Card>
         <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>App link for faculty</div>
         <div style={{ fontSize: 12, color: P.gray, wordBreak: "break-all", background: P.bg, borderRadius: 6, padding: "8px 10px" }}>
-          https://attendsync-66e55.web.app
+          https://campusdesk.web.app
         </div>
         <div style={{ fontSize: 11, color: P.gray, marginTop: 4 }}>Faculty open this → register → you approve them under 👥 Users</div>
       </Card>
