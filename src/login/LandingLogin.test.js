@@ -20,6 +20,13 @@ test("the page has New user and Existing user, and a Master Admin link", () => {
   expect(screen.queryByText(/old mobile/i)).toBeNull();
 });
 
+test("the landing page carries the product name and the firm's logo, with no department wording", () => {
+  render(<LandingLogin onLogin={() => {}} />);
+  expect(screen.getByRole("heading", { name: "CampusDesk" })).toBeTruthy();
+  expect(screen.getByAltText(/SiyaRam AI Solutions/)).toBeTruthy();
+  expect(screen.queryByText(/Mechanical/i)).toBeNull();
+});
+
 test("a new user must give an Employee ID and a college email", async () => {
   render(<LandingLogin onLogin={() => {}} />);
   fireEvent.click(screen.getByText("Send password link"));

@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { signInWithCustomToken } from "firebase/auth";
 import { sendPasswordLink } from "./sendLink";
+import LandingArt, { ART_CSS } from "./LandingArt";
 import { auth, functions } from "../firebase";
 import { COLLEGE_DOMAIN, normEmpId, normEmail, isCollegeEmail } from "../utils";
 
@@ -123,16 +124,19 @@ export default function LandingLogin({ onLogin }) {
   return (
     <div className="ll-stage">
       <style>{`
-        .ll-stage { position: relative; min-height: 100vh; background: #cfe0f2 url("/landing.jpg") center / cover no-repeat; overflow: hidden; font-family: "Segoe UI", system-ui, Arial, sans-serif; color: ${C.ink}; }
-        .ll-card { position: absolute; right: 5%; bottom: 6%; width: min(390px, 92vw); max-height: 92vh; overflow-y: auto; background: rgba(255,255,255,0.9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        .ll-stage { position: relative; min-height: 100vh; background: #cfe0f2 url("/campus-bg.jpg") center / cover no-repeat; overflow: hidden; font-family: "Segoe UI", system-ui, Arial, sans-serif; color: ${C.ink}; }
+        .ll-card { box-sizing: border-box; position: absolute; right: 5%; bottom: 6%; width: min(390px, 92vw); max-height: 92vh; overflow-y: auto; background: rgba(255,255,255,0.9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
                    border: 1px solid rgba(255,255,255,0.8); border-radius: 18px; box-shadow: 0 18px 50px rgba(20,40,80,0.35); padding: 20px 22px 18px; z-index: 5; }
         .ll-corner { position: absolute; top: 18px; right: 22px; z-index: 6; }
         .ll-stage input:focus { outline: none; border-color: ${C.blue}; box-shadow: 0 0 0 3px rgba(26,86,160,0.15); }
         @media (max-width: 820px) {
           .ll-stage { background-size: auto 52%; background-position: 28% top; }
-          .ll-card { right: auto; left: 50%; transform: translateX(-50%); bottom: 3%; }
+          .ll-card { position: static; max-height: none; margin-top: 22px; }
         }
+        ${ART_CSS}
       `}</style>
+
+      <LandingArt />
 
       <div className="ll-corner">
         <button onClick={() => (mode === "master" ? backToMain() : (setMode("master"), reset()))}
