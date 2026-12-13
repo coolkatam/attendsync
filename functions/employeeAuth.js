@@ -7,10 +7,9 @@
 const COLLEGE_DOMAIN = "raghuenggcollege.in";
 const MASTER_UID = "9502808301";
 const WEB_API_KEY = "AIzaSyC8UB5pQlgE74uX2UDMaGn408nbLDGCx4o";      // the public web key of this project (also in the app)
-// ALLOWED is the address Google's web key accepts (sent with the password check). SITE is where the password page's
-// "Continue" button returns to. Move SITE and ALLOWED to campusdesk.web.app once the key allows that address.
-const ALLOWED = "https://attendsync-66e55.web.app/";
-const SITE = "https://attendsync-66e55.web.app/";
+// the portal's address: sent with the password check (Google's web key accepts only listed sites), and where the
+// password page's "Continue" button returns to
+const SITE = "https://campusdesk.web.app/";
 
 function normEmail(e) { return String(e || "").normalize("NFKC").trim().toLowerCase(); }
 function isCollegeEmail(e) { return new RegExp("^[a-z0-9._%+-]+@" + COLLEGE_DOMAIN.replace(/\./g, "\\.") + "$").test(e); }
@@ -102,7 +101,7 @@ module.exports = function build({ admin, onCall, HttpsError }) {
     if (u.status === "removed") throw new HttpsError("permission-denied", "This account has been removed. Please contact the HoD.");
     if (u.status !== "approved") throw new HttpsError("permission-denied", "This account is not active. Please contact the HoD.");
     const res = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + WEB_API_KEY, {
-      method: "POST", headers: { "Content-Type": "application/json", Referer: ALLOWED },
+      method: "POST", headers: { "Content-Type": "application/json", Referer: SITE },
       body: JSON.stringify({ email: normEmail(u.email), password, returnSecureToken: false }),
     });
     const body = await res.json().catch(() => ({}));
